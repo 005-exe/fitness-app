@@ -70,8 +70,8 @@ React Native (Expo) + Node/Express/MySQL fitness tracking app with:
 | `server/package.json` | Express + mysql2 + zod + cors + dotenv + tsx |
 | `server/tsconfig.json` | TypeScript config with path aliases (`@/*`) |
 | `server/.env` | DB credentials, PORT=3000, CORS_ORIGIN — **add your MySQL password** |
-| `server/schema.sql` | Complete MySQL schema (12 tables, PKs, FKs, indexes, default user+goals) |
-| `server/seed.sql` | 50 foods, 21 exercises, 10 recipes with ingredients |
+| `server/schema.sql` | Complete MySQL schema (12 tables, PKs, FKs, indexes, default user+goals); uses `DROP DATABASE IF EXISTS` for clean reruns |
+| `server/seed.sql` | 43 foods, 24 exercises, 10 recipes with ingredients (recipe_ingredients uses name-based subqueries, not hardcoded IDs) |
 | `server/src/config/db.ts` | MySQL connection pool with helper functions (`query`, `queryOne`, `execute`) |
 | `server/src/middleware/errorHandler.ts` | Global error handler (Zod, MySQL codes, AppError) |
 | `server/src/middleware/validate.ts` | Zod validation middleware for body/query/params |
@@ -87,22 +87,27 @@ React Native (Expo) + Node/Express/MySQL fitness tracking app with:
 
 ---
 
-## What Has Been Built BUT NOT Yet Tested/Run
+## What Has Been Built AND TESTED (as of 2026-11-23)
 
-⚠️ **Honest status**: None of the following has been executed yet.
+✅ **Completed and verified on laptop:**
+- [x] MySQL installed on Windows (MySQL Installer → Developer Default)
+- [x] Database `fitness_app` created
+- [x] `schema.sql` executed (12 tables, FKs, indexes, default user id=1; uses `DROP DATABASE IF EXISTS` for clean reruns)
+- [x] `seed.sql` executed (43 foods, 24 exercises, 10 recipes; recipe_ingredients use name-based subqueries)
+- [x] `server/.env` configured with actual MySQL root password (fixed placeholder)
+- [x] `cd server && npm install && npm run dev` — Express server running on port 3000
+- [x] Verified `GET /api/health` returns `{"status":"ok","timestamp":"..."}`
+- [x] Verified `GET /api/foods` returns 43 foods with correct data
 
-- [ ] MySQL installed on Windows (MySQL Installer → Developer Default)
-- [ ] Database `fitness_app` created
-- [ ] `schema.sql` executed (creates 12 tables, FKs, indexes, default user id=1)
-- [ ] `seed.sql` executed (50 foods, 21 exercises, 10 recipes)
-- [ ] `server/.env` configured with actual MySQL root password
-- [ ] `mobile/.env` configured with actual LAN IP (from `ipconfig | findstr "IPv4"`)
-- [ ] Windows Firewall rule for port 3000 (run as Administrator)
-- [ ] `cd server && npm install && npm run dev` — Express server on port 3000
-- [ ] `cd mobile && npm start` — Expo dev server, scan QR with Expo Go
-- [ ] Verified `GET /api/health` returns `{"status":"ok"}`
-- [ ] Verified `GET /api/foods` returns 50 seeded foods
-- [ ] Verified mobile app shows 5 bottom tabs on phone
+⚠️ **Remaining untested / pending:**
+- [x] Windows Firewall rule for port 3000 (run as Administrator) — needed for phone access
+- [x] `mobile/.env` configured with actual LAN IP (from `ipconfig | findstr "IPv4"`)
+- [x] Phone access to API: `http://<LAN_IP>:3000/api/health` and `/api/foods` from Expo Go
+- [ ] `cd mobile && npm start` — Expo dev server, scan QR with Expo Go on phone
+- [ ] Food tracking screen (Phase 2) — placeholder only
+- [ ] TypeScript errors in server (34 pre-existing errors from `npx tsc --noEmit`)
+
+**Important note:** MySQL returns DECIMAL columns as **strings** (e.g., `"165"` not `165`). The mobile app (`mobile/src/services/api.ts` or food screen) must convert them to numbers before use.
 
 ---
 
@@ -167,7 +172,7 @@ Expected output:
 
 ### 7. Test API in Browser (on laptop or phone)
 - `http://<YOUR_LAN_IP>:3000/api/health` → `{"status":"ok","timestamp":"..."}`
-- `http://<YOUR_LAN_IP>:3000/api/foods` → JSON array of 50 foods
+- `http://<YOUR_LAN_IP>:3000/api/foods` → JSON array of 43 foods
 
 ### 8. Start Mobile App
 ```powershell
@@ -198,8 +203,8 @@ npm start
 | Phase | Status | Description |
 |-------|--------|-------------|
 | **Phase 0** | ✅ **DONE** | Planning, folder structure, tech decisions, git, PROGRESS.md, CLAUDE.md |
-| **Phase 1** | ⏳ **READY TO RUN** | MySQL install, schema.sql, seed.sql, server `.env`, mobile `.env`, firewall, `npm run dev`, `npm start`, verify API |
-| **Phase 2** | ⬜ **PENDING** | Food list with search, log food to meal, daily summary vs goals, set goals screen |
+| **Phase 1** | ✅ **COMPLETE** | MySQL install, schema.sql, seed.sql (43 foods, 24 exercises, 10 recipes), server `.env` (password fixed), `npm run dev`, `GET /api/health` and `/api/foods` verified on laptop. Firewall rule added, mobile `.env` LAN IP set, **phone → API verified working**. |
+| **Phase 2** | ⬜ **PENDING** | Food list with search (43 seeded foods), log food to meal, daily summary vs goals, set goals screen. **Note:** API returns DECIMAL as strings — mobile must convert. |
 | **Phase 3** | ⬜ **PENDING** | Browse seeded recipes, create custom recipe, auto-calc macros, save/unsave, log recipe |
 | **Phase 4** | ⬜ **PENDING** | Exercise list, log workout (exercises/sets/reps/weight), workout history |
 | **Phase 5** | ⬜ **PENDING** | Streak display (current/longest), rest day marking, algorithm already on server |
@@ -232,9 +237,13 @@ npx expo start -c
 
 ---
 
-## Current Problem: None — App Loads Successfully
+## Current Status: Server Running, Phone Access Verified ✅
 
-**Status:** Mobile app runs in Expo Go with 5 placeholder tabs. Ready to proceed to **Phase 1: Database + API Setup**.
+**Server:** ✅ Running on laptop — `GET /api/health` and `GET /api/foods` (43 items) return data
+**Mobile app:** ✅ Loads in Expo Go with 5 tabs (placeholders)
+**Phone → API:** ✅ Verified — phone can reach `http://<LAN_IP>:3000/api/foods` and returns 43 foods
+
+**Next immediate steps:** Start mobile dev server (`cd mobile && npm start`) and scan QR with Expo Go.
 
 ---
 
@@ -243,7 +252,13 @@ npx expo start -c
 **Next session should:**
 1. Read this `PROGRESS.md` first
 2. Read `CLAUDE.md` for standing rules
-3. Execute Phase 1 "Exact Next Steps" (MySQL install → schema.sql → seed.sql → server → mobile → verify API)
-4. Verify `GET /api/foods` returns 50 seeded foods
+3. Start mobile app: `cd mobile && npm start` → scan QR with Expo Go on phone
+4. Begin Phase 2: Food tracking UI (list with search, log to meal, daily summary vs goals)
+
+**Known issues to address:**
+- Server has 34 pre-existing TypeScript errors (`npx tsc --noEmit` in server/) — not blocking runtime but should fix
+- API returns DECIMAL as strings — mobile `api.ts` or food screen must parse to numbers
+
+**Note:** Original food target was 50–100; currently at 43. Can expand in Phase 2+ if needed.
 
 **Current git state**: All files committed except `.env` files (gitignored). Run `git status` to confirm.
