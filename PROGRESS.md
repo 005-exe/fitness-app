@@ -207,12 +207,43 @@ npm start
 
 ---
 
+## Resolved Issues
+
+### ✅ RESOLVED: App Crashes in Expo Go ("Something went wrong") — 2026-11-23
+
+**Symptom:**
+- App crashed immediately on physical phone (Android/iOS) via Expo Go with red error screen: **"Something went wrong"**
+- No stack trace visible in Expo Go; Metro terminal showed no obvious errors
+
+**Root Cause:** Suspected: Metro cache. Fix confirmed by running `npx expo start -c`; cause not verified.
+
+**Fix Applied:**
+```powershell
+cd mobile
+npx expo start -c
+```
+
+**Result:** App now loads successfully in Expo Go, displaying **5 bottom tabs** (Dashboard, Food, Recipes, Workouts, Profile) with placeholder screens.
+
+**Lessons Learned:**
+- Always run `npx expo start -c` (clear cache) after installing new dependencies or making config changes
+- `npx expo-doctor` passing doesn't guarantee runtime correctness — cache can still serve stale bundles
+- Expo Go "Something went wrong" with no Metro errors is a strong indicator of cache issues
+
+---
+
+## Current Problem: None — App Loads Successfully
+
+**Status:** Mobile app runs in Expo Go with 5 placeholder tabs. Ready to proceed to **Phase 1: Database + API Setup**.
+
+---
+
 ## Session Handoff Notes
 
 **Next session should:**
 1. Read this `PROGRESS.md` first
 2. Read `CLAUDE.md` for standing rules
-3. Continue from **Phase 1** — the exact commands above
-4. Once API returns data, move to Phase 2 (mobile food tracking UI)
+3. Execute Phase 1 "Exact Next Steps" (MySQL install → schema.sql → seed.sql → server → mobile → verify API)
+4. Verify `GET /api/foods` returns 50 seeded foods
 
 **Current git state**: All files committed except `.env` files (gitignored). Run `git status` to confirm.
