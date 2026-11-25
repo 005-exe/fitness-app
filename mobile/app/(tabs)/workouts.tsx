@@ -481,9 +481,31 @@ export default function WorkoutsScreen() {
                 {item.exercises.length > 0 && (
                   <View style={styles.exerciseList}>
                     {item.exercises.map((ex, exIdx) => (
-                      <View key={`${ex.exerciseId}-${exIdx}`} style={styles.exerciseRow}>
-                        <View style={styles.exerciseInfo}>
-                          <Text style={styles.exerciseName}>{ex.name}</Text>
+                      <View
+                        key={`${ex.exerciseId}-${exIdx}`}
+                        style={[
+                          styles.exerciseRow,
+                          {
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            width: '100%',
+                            alignSelf: 'stretch',
+                          },
+                        ]}
+                      >
+                        <View style={[styles.exerciseInfo, { flex: 1, width: '100%' }]}>
+                          <Text
+                            style={[
+                              styles.exerciseName,
+                              { flex: 1, color: '#1C1C1E', fontSize: 15, fontWeight: '600' },
+                            ]}
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                          >
+                            {ex.name}
+                          </Text>
                           <View style={styles.exerciseMeta}>
                             {ex.muscleGroup && (
                               <Text style={styles.exerciseMetaText}>
