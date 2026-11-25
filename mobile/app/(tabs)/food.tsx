@@ -222,7 +222,7 @@ export default function FoodScreen() {
       >
         {selectingFoods && (
           <View style={styles.selectionCheckbox}>
-            <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={isSelected ? '#0F172A' : '#C7C7CC'} />
+            <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={isSelected ? '#0F172A' : '#64748B'} />
           </View>
         )}
         <View style={styles.foodInfo}>
@@ -231,20 +231,20 @@ export default function FoodScreen() {
         </View>
         <View style={styles.foodMacros}>
           <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#F97316' }]}>{item.calories_per_100g}</Text>
+            <Text style={[styles.macroValue, { color: '#F97316', fontWeight: '800' }]}>{item.calories_per_100g}</Text>
             <Text style={styles.macroUnit}> kcal</Text>
           </Text>
           <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#2563EB' }]}>{item.protein_per_100g}</Text>
-            <Text style={styles.macroUnit}> P</Text>
+            <Text style={[styles.macroValue, { color: '#2563EB', fontWeight: '800' }]}>{item.protein_per_100g}</Text>
+            <Text style={styles.macroUnit}> g P</Text>
           </Text>
           <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#16A34A' }]}>{item.carbs_per_100g}</Text>
-            <Text style={styles.macroUnit}> C</Text>
+            <Text style={[styles.macroValue, { color: '#16A34A', fontWeight: '800' }]}>{item.carbs_per_100g}</Text>
+            <Text style={styles.macroUnit}> g C</Text>
           </Text>
           <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#D97706' }]}>{item.fat_per_100g}</Text>
-            <Text style={styles.macroUnit}> F</Text>
+            <Text style={[styles.macroValue, { color: '#D97706', fontWeight: '800' }]}>{item.fat_per_100g}</Text>
+            <Text style={styles.macroUnit}> g F</Text>
           </Text>
         </View>
         {!selectingFoods && <Ionicons name="chevron-forward" size={20} color="#8E8E93" style={styles.chevron} />}
@@ -263,7 +263,7 @@ export default function FoodScreen() {
       >
         {selectingLogs && (
           <View style={styles.selectionCheckbox}>
-            <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={isSelected ? '#0F172A' : '#C7C7CC'} />
+            <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={isSelected ? '#0F172A' : '#64748B'} />
           </View>
         )}
         <View style={styles.logInfo}>
@@ -272,20 +272,20 @@ export default function FoodScreen() {
         </View>
         <View style={styles.logMacros}>
           <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#F97316', fontVariant: ['tabular-nums'] }]}>{item.calories}</Text>
+            <Text style={[styles.logMacroValue, { color: '#F97316', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.calories}</Text>
             <Text style={styles.logMacroUnit}> kcal</Text>
           </Text>
           <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#2563EB', fontVariant: ['tabular-nums'] }]}>{item.protein}</Text>
-            <Text style={styles.logMacroUnit}> P</Text>
+            <Text style={[styles.logMacroValue, { color: '#2563EB', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.protein}</Text>
+            <Text style={styles.logMacroUnit}> g P</Text>
           </Text>
           <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#16A34A', fontVariant: ['tabular-nums'] }]}>{item.carbs}</Text>
-            <Text style={styles.logMacroUnit}> C</Text>
+            <Text style={[styles.logMacroValue, { color: '#16A34A', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.carbs}</Text>
+            <Text style={styles.logMacroUnit}> g C</Text>
           </Text>
           <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#D97706', fontVariant: ['tabular-nums'] }]}>{item.fat}</Text>
-            <Text style={styles.logMacroUnit}> F</Text>
+            <Text style={[styles.logMacroValue, { color: '#D97706', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.fat}</Text>
+            <Text style={styles.logMacroUnit}> g F</Text>
           </Text>
         </View>
         {!selectingLogs && <Ionicons name="trash" size={22} color="#FF3B30" style={styles.deleteIcon} />}
@@ -510,13 +510,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF', // surface token
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 14,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowRadius: 8,
+    elevation: 2,
     borderWidth: 1,
     borderColor: '#E2E8F0', // cardBorder token
   },
@@ -713,13 +713,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF', // surface token
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 14,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowRadius: 8,
+    elevation: 2,
     borderWidth: 1,
     borderColor: '#E2E8F0', // cardBorder token
   },
@@ -747,7 +747,7 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
   },
   logMacroValue: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -765,12 +765,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   foodRowSelected: {
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#FFF7ED', // flameTint token
     borderWidth: 2,
     borderColor: '#0F172A', // primary token
   },
   logRowSelected: {
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#FFF7ED', // flameTint token
     borderWidth: 2,
     borderColor: '#0F172A', // primary token
   },
@@ -815,7 +815,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#FF3B30', // destructive red kept for delete
+    backgroundColor: '#DC2626', // destructive red
     alignItems: 'center',
   },
   selectionActionDeleteText: {
