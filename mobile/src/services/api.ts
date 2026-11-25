@@ -172,6 +172,8 @@ export const recipeApi = {
 export const workoutApi = {
   listExercises: (params?: { muscle_group?: string }) => api.get<Exercise[]>('/exercises', params),
   getExercise: (id: number) => api.get<Exercise>(`/exercises/${id}`),
+  createExercise: (data: { name: string; muscle_group?: string; equipment?: string }) =>
+    api.post<Exercise>('/exercises', data),
   list: (params?: { date_from?: string; date_to?: string }) => api.get<Workout[]>('/workouts', params),
   get: (id: number) => api.get<Workout>(`/workouts/${id}`),
   create: (data: { name?: string; date: string; duration_minutes?: number; notes?: string; exercises: { exercise_id: number; sets: { reps: number; weight_kg: number }[] }[] }) =>

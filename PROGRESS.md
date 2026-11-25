@@ -254,6 +254,18 @@ npm start
 
 **Result:** Pure schedule-first UI — 7-day expandable cards only, no duplicate logged-workout list.
 
+### ✅ RESOLVED: ExercisePickerModal Custom Exercise Footer + Dashboard Workout Delete & Day Indicator — 2026-11-25
+1. **ExercisePickerModal always shows custom exercise prompt** — Added a persistent footer section at the bottom of the scrollable list (and in empty state) with "Not what you're looking for?", "Add a custom exercise", and a circular `+` button. Tapping it opens the custom exercise form pre-filled with the current search text (e.g., "Walking"), creates it via `POST /api/exercises`, and adds it to the day. Works whether filtered exercises exist or not.
+2. **Dashboard "Today's Workout" delete button** — Added a clean `X` button in the top-right of the logged workout card. Tapping it calls `DELETE /api/workouts/:id` (already existed in server), refreshes Dashboard state via `fetchAll()`, and reverts to the scheduled day reminder banner.
+3. **Fixed pluralization** — Changed "12 set s" to "12 sets" by computing `totalSets` once and using `{totalSets !== 1 ? 's' : ''}`.
+4. **Scheduled day indicator always visible** — Dashboard now reads the 7-day schedule from AsyncStorage (synced with Workouts tab customizations). Shows "Day X • Push" or "Day X • Rest" badge on both the logged workout card (top-right) and the unlogged reminder card. Maps `dayjs().day()` (0=Sun..6=Sat) to `Day 1`..`Day 7` via `schedule[index].label`. Swapped days in Workouts tab persist via AsyncStorage and stay in sync on Dashboard.
+5. **AsyncStorage persistence for schedule** — Workouts tab now saves/loads the 7-day schedule (including swaps, custom days, rest/training toggles) to `@react-native-async-storage/async-storage` key `workout_schedule`. Dashboard reads the same key on mount.
+
+### ✅ RESOLVED: AsyncStorage "Native module is null" Error + Dashboard Weekday Label — 2026-11-25
+1. **Created safe storage wrapper** (`mobile/src/utils/storage.ts`) — Exports `safeGetItem(key)` and `safeSetItem(key, value)` that attempt `@react-native-async-storage/async-storage` inside `try/catch` and fall back to an in-memory `Map` if `AsyncStorage` is unavailable or throws `Native module is null`. No noisy red console errors.
+2. **Updated all 4 files using AsyncStorage** — `workouts.tsx`, `index.tsx` (Dashboard), `profile.tsx`, `WorkoutScheduleModals.tsx` now use the safe wrapper.
+3. **Dashboard day label clarity** — Scheduled day badge now shows full context: `Wed • Day 4 • Push` (weekday • day number • focus) instead of just `Day 4 • Push`. Makes it immediately obvious why Wednesday maps to index 3 (`Day 4`).
+
 **Symptom:**
 - App crashed immediately on physical phone (Android/iOS) via Expo Go with red error screen: **"Something went wrong"**
 - No stack trace visible in Expo Go; Metro terminal showed no obvious errors
@@ -273,6 +285,17 @@ npx expo start -c
 - `npx expo-doctor` passing doesn't guarantee runtime correctness — cache can still serve stale bundles
 - Expo Go "Something went wrong" with no Metro errors is a strong indicator of cache issues
 
+### ✅ RESOLVED: Five Workouts/Schedule UX Fixes — 2026-11-25
+1. **Keep Rest Days as Rest Days when adding light activity** (`workouts.tsx`) — Adding an activity via `+ Add Activity` on a Rest Day no longer flips `isRestDay` to `false` or switches the toggle to `Training Day`. Added activities render inside the Rest Day card with their duration/reps and a remove `×` button, alongside a `Log Rest Activity` button that posts to `POST /api/workouts`.
+
+2. **Auto-return to premade list when Search text changes/clears** (`WorkoutScheduleModals.tsx`) — In `ExercisePickerModal`, `handleSearchChange` now resets `showCustomForm` to `false` whenever the user types in or clears the Search input. When `showCustomForm` is `true`, both the top Search box and the bottom "Not what you're looking for?" footer are hidden.
+
+3. **Eliminate duplicate `+` buttons** (`WorkoutScheduleModals.tsx`) — The footer "Not what you're looking for? / Add a custom exercise / [+]" now shows **only** when `search.trim() === ''` (at the bottom of the full premade list) and `!showCustomForm`. When `search.trim() !== ''` and `filteredExercises.length === 0`, only the empty-state prompt ("No exercises match your search", "Add a custom exercise", circular `+`, "Show All Exercises Instead") appears — never both at once.
+
+4. **Sets & Reps vs Minutes toggle + fix bottom clipping** (`WorkoutScheduleModals.tsx`, `workouts.tsx`) — `SetsRepsSheet` now has a two-option toggle at the top: **Sets & Reps** vs **Minutes**. Defaults to **Minutes** (e.g., `20 mins` with `-`/`+` steppers and quick presets `10m`, `15m`, `20m`, `30m`, `45m`) when `muscle_group === 'cardio'` or when adding to a Rest Day; defaults to **Sets & Reps** for strength exercises. Duration items display cleanly as `"20 mins"` (instead of `"1 × 10"`) in the workout/rest day list via `repsDisplay`. Fixed Android bottom clipping (`SM_A057F`) by setting `maxHeight: '85%'` and `paddingBottom: 32` on the modal sheet so the `Done` button is never cut off. When saving/logging a Minutes-mode activity, the payload sends valid positive integers (`sets: 1, reps: minutes`) to satisfy Express/Zod validation.
+
+5. **Safe storage wrapper verified** (`mobile/src/utils/storage.ts`) — `safeGetItem`/`safeSetItem` with in-memory fallback is used across `workouts.tsx`, `index.tsx`, `profile.tsx`, and `WorkoutScheduleModals.tsx`; no `AsyncStorageError` toast ever appears.
+
 ---
 
 ## Current Status: All 5 Phases Complete ✅ — Workout API 404 **fixed** (see 2026-11-25 resolved issues)
@@ -290,13 +313,14 @@ npx expo start -c
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| **Dashboard** | ✅ Working | Streak cards, 4 macro progress bars, workout summary card, **30-day GitHub-style contribution grid** (5×6, large cells), rest-day note, tap-to-inspect |
+| **Dashboard** | ✅ Working | Streak cards, 4 macro progress bars, **workout summary card with delete (X) button**, **scheduled day badge (Wed • Day X • Focus)**, 30-day GitHub-style contribution grid (5×6), rest-day note, tap-to-inspect |
 | **Food tab** | ✅ Working | Search 43 foods, log to meal, daily summary vs goals, goals modal (save works), multi-select |
 | **Recipes tab** | ✅ Working | Browse 10 seeded, create custom (live macros), save/unsave, log recipe, multi-select (bulk save/log), food picker multi-select (Add Selected @ 100g) |
-| **Workouts tab** | ✅ **Working (Fixed & Enhanced)** | **Fixed:** Outer card no longer intercepts taps — header row only handles expand/swap; inner buttons (`+ Add Exercise`, `+ Add Activity`, Quick-Apply, `Log Workout`, edit/trash) now work. **Enhanced:** Header pencil icon opens Add Day modal; reset button (when custom days exist) restores premade Push/Legs/Pull + 4 Rest schedule. |
+| **Workouts tab** | ✅ **Working (Fixed & Enhanced)** | **Fixed:** Outer card no longer intercepts taps — header row only handles expand/swap; inner buttons (`+ Add Exercise`, `+ Add Activity`, Quick-Apply, `Log Workout`, edit/trash) now work. **Enhanced:** Header pencil icon opens Add Day modal; reset button (when custom days exist) restores premade Push/Legs/Pull + 4 Rest schedule. **New:** Schedule persisted to AsyncStorage (safe wrapper); ExercisePickerModal always shows custom exercise footer. **Latest fixes (2026-11-25):** Rest Days stay Rest Days when adding light activity; Search auto-returns to premade list; no duplicate `+` buttons; Sets/Reps ↔ Minutes toggle with presets; bottom clipping fixed on Android; API payload sends valid sets/reps for minutes mode. |
 | **Profile tab** | ✅ **Cleaned Up** | Removed Weekly Rest Day pills (moved to Dashboard). Kept: Streak badges, Daily Goals (Calories/Protein/Carbs/Fat + Save). **Added:** Weekly Workout Target (default 3, persisted via AsyncStorage), Reset Schedule to Default button (with confirmation). |
 | **Streak API** | ✅ Working | GET streak, POST/DELETE rest-day, **NEW: GET /rest-days?date_from&date_to** for Dashboard grid |
-| **Server routes** | ✅ Working | All GET/POST/PUT endpoints work; workout CRUD verified |
+| **Server routes** | ✅ Working | All GET/POST/PUT/DELETE endpoints work; workout CRUD verified |
+| **AsyncStorage** | ✅ **Safe** | **NEW:** `safeGetItem`/`safeSetItem` wrapper prevents "Native module is null" crashes on Expo Go; falls back to in-memory Map silently |
 
 ## Remaining Items Before Nov 27 Flutter Handoff
 
@@ -322,13 +346,16 @@ npx expo start -c
 4. Start mobile: `cd mobile && npm start -c` (clear cache)
 5. Scan QR with Expo Go on phone
 6. Verify all 5 tabs work:
-   - **Dashboard**: streak cards (current/longest), 4 macro progress bars, today's workout summary, **30-day contribution grid (5×6) with legend + tap-to-inspect**, "Rest days don't break your streak" note
+   - **Dashboard**: streak cards (current/longest), 4 macro progress bars, **today's workout summary with delete (X) button + scheduled day badge (Wed • Day X • Focus)**, 30-day contribution grid (5×6) with legend + tap-to-inspect, "Rest days don't break your streak" note
    - **Food**: search, log, daily summary, goals modal, multi-select
    - **Recipes**: browse, create, save/unsave, log, multi-select
-   - **Workouts (FIXED)**: 7-day schedule (Sun–Sat), tap day header to expand → see exercises with sets×reps, `+` to add, pencil to edit sets/reps, trash to remove, **Log Workout** button posts to API. **Inner buttons now work** (were blocked by outer TouchableOpacity). Header: pencil icon → Add Day modal; refresh icon (red, when custom days exist) → Reset to Default with confirmation.
+   - **Workouts (FIXED)**: 7-day schedule (Sun–Sat), tap day header to expand → see exercises with sets×reps, `+` to add, pencil to edit sets/reps, trash to remove, **Log Workout** button posts to API. **Inner buttons now work** (were blocked by outer TouchableOpacity). Header: pencil icon → Add Day modal; refresh icon (red, when custom days exist) → Reset to Default with confirmation. **ExercisePickerModal always shows custom exercise footer at bottom**. Schedule persists to AsyncStorage (safe wrapper). **Latest:** Rest Days stay Rest Days when adding light activity (activities render inside Rest Day card with remove `×` + "Log Rest Activity" button); Search auto-returns to premade list; no duplicate `+` buttons; Sets/Reps ↔ Minutes toggle with presets (10/15/20/30/45 min); bottom clipping fixed on Android.
    - **Profile (CLEANED)**: Streak badges, **Weekly Workout Target** (1–7, default 3, AsyncStorage persisted, Save button), Daily Goals editor (Calories/Protein/Carbs/Fat + Save), **Reset Schedule to Default** button (shows instructions to use Workouts tab). **No Weekly Rest Day pills** (moved to Dashboard).
 7. Test rest day flow: Dashboard grid shows rest days (blue); Profile Weekly Target saves locally; Workouts reset restores premade schedule.
 8. **Verify Log Workout works:** Expand Sunday (Push), tap "Log Workout" → should create workout and appear in Dashboard summary + streak
+9. **Verify Dashboard delete:** Log a workout, see "X" button top-right of card, tap → workout deleted, Dashboard refreshes, reminder banner shows scheduled day
+10. **Verify scheduled day sync:** In Workouts tab, long-press to swap two days (e.g., swap Push and Legs), go to Dashboard → scheduled day badge should reflect swapped day
+11. **Verify new Workouts features:** On a Rest Day (e.g., Tuesday), tap `+ Add Activity` → pick "Walking" → verify day stays "Rest Day" toggle, activity appears in card with "20 mins" badge + remove `×`, tap "Log Rest Activity" → success toast; On a Training Day, tap pencil on an exercise → verify Sets/Reps ↔ Minutes toggle works, presets update correctly, Done button not clipped at bottom
 
 **Known issues to address:**
 - Server has 34 pre-existing TypeScript errors (`npx tsc --noEmit` in server/) — not blocking runtime but should fix

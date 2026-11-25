@@ -17,6 +17,8 @@ import dayjs from 'dayjs';
 import { foodApi, workoutApi, streakApi } from '../../src/services/api';
 import type { DailySummary, DailyGoals, Workout, StreakData } from '../../src/types';
 import { today } from '../../src/utils/date';
+import { INITIAL_SCHEDULE } from '../../src/constants/schedule';
+import { safeGetItem } from '../../src/utils/storage';
 
 export default function DashboardScreen() {
   // --- Data state ---
@@ -25,6 +27,10 @@ export default function DashboardScreen() {
   const [workout, setWorkout] = useState<Workout | null>(null);
   const [streak, setStreak] = useState<StreakData | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // --- Schedule state (from AsyncStorage) ---
+  const [schedule, setSchedule] = useState<typeof INITIAL_SCHEDULE>(INITIAL_SCHEDULE);
+  const [scheduleLoaded, setScheduleLoaded] = useState(false);
 
   // --- Goals modal state ---
   const [goalsModalVisible, setGoalsModalVisible] = useState(false);
@@ -37,6 +43,26 @@ export default function DashboardScreen() {
 
   const todayStr = today();
   const router = useRouter();
+
+  // Load schedule from AsyncStorage on mount
+  useEffect(() => {
+    const loadSchedule = async () => {
+      try {
+        const stored = await safeGetItem('workout_schedule');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length === 7) {
+            setSchedule(parsed);
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load schedule from storage:', e);
+      } finally {
+        setScheduleLoaded(true);
+      }
+    };
+    loadSchedule();
+  }, []);
 
   // --- Data fetching ---
   const fetchAll = useCallback(async () => {
@@ -239,15 +265,25 @@ export default function DashboardScreen() {
   };
 
   const renderWorkoutSummary = () => {
+    // Get today's scheduled workout from AsyncStorage schedule (falls back to INITIAL_SCHEDULE)
+    // dayjs().day() returns 0=Sun, 1=Mon, ..., 6=Sat -> maps to Day 1..Day 7 (index 0..6)
+    const todayDayOfWeek = dayjs().day();
+    const scheduledDay = schedule[todayDayOfWeek] || INITIAL_SCHEDULE[todayDayOfWeek];
+    const isRestDay = scheduledDay?.isRestDay ?? false;
+    const scheduledFocus = scheduledDay?.focus ?? 'Workout';
+    const dayLabel = scheduledDay?.label ?? `Day ${todayDayOfWeek + 1}`; // Day 1..Day 7
+
+    // Weekday name for clarity (e.g., "Wed")
+    const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const weekdayLabel = weekdayNames[todayDayOfWeek];
+    const fullDayLabel = `${weekdayLabel} • ${dayLabel} • ${scheduledFocus}`;
+
+    const totalSets = workout?.exercises?.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0) ?? 0;
+
     return (
       <View style={styles.section}>
         <View style={styles.workoutHeader}>
           <Text style={styles.sectionTitle}>Today's Workout</Text>
-          {!workout && (
-            <TouchableOpacity style={styles.addWorkoutButton} onPress={() => { /* Navigation handled by tab bar */ }}>
-              <Ionicons name="add" size={20} color="#007AFF" />
-            </TouchableOpacity>
-          )}
         </View>
         {workout ? (
           <TouchableOpacity
@@ -255,31 +291,80 @@ export default function DashboardScreen() {
             onPress={() => router.push('/(tabs)/workouts')}
             activeOpacity={0.8}
           >
-            <View style={styles.workoutCardHeader}>
-              <View style={styles.workoutCardTitleRow}>
-                <Text style={styles.workoutName}>{workout.name || 'Workout'}</Text>
-                <Text style={styles.workoutDate}>{workout.date}</Text>
+            {/* Delete button in top-right */}
+            <View style={styles.workoutCardTopRow}>
+              <View style={styles.workoutCardHeader}>
+                <View style={styles.workoutCardTitleRow}>
+                  <Text style={styles.workoutName}>{workout.name || 'Workout'}</Text>
+                  <Text style={styles.workoutDate}>{workout.date}</Text>
+                </View>
+                <View style={styles.workoutCardMeta}>
+                  {/* Scheduled day indicator */}
+                  <View style={[styles.scheduledDayBadge, { backgroundColor: scheduledDay?.color || '#007AFF' }]}>
+                    <Text style={styles.scheduledDayBadgeText}>{fullDayLabel}</Text>
+                  </View>
+                  {(workout.duration_minutes ?? 0) > 0 && (
+                    <Text style={styles.workoutDuration}>{workout.duration_minutes} min</Text>
+                  )}
+                  <TouchableOpacity
+                    style={styles.deleteButton}
+                    onPress={async () => {
+                      if (workout.id) {
+                        try {
+                          await workoutApi.delete(workout.id);
+                          fetchAll();
+                        } catch (e) {
+                          console.error('Failed to delete workout:', e);
+                          Alert.alert('Failed to delete workout');
+                        }
+                      }
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons name="close" size={18} color="#FF3B30" />
+                  </TouchableOpacity>
+                </View>
               </View>
-              {(workout.duration_minutes ?? 0) > 0 && (
-                <Text style={styles.workoutDuration}>{workout.duration_minutes} min</Text>
-              )}
             </View>
             {workout.exercises && workout.exercises.length > 0 ? (
               <Text style={styles.workoutSummaryText}>
                 {workout.exercises.length} exercise{workout.exercises.length > 1 ? 's' : ''}{' '}
-                {workout.exercises.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0)} set{' '}
-                {workout.exercises.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0) !== 1 ? 's' : ''}
+                {totalSets} set{totalSets !== 1 ? 's' : ''}
               </Text>
             ) : (
               <Text style={styles.emptyWorkoutText}>No exercises logged</Text>
             )}
           </TouchableOpacity>
         ) : (
-          <View style={styles.emptyWorkoutCard}>
-            <Ionicons name="barbell-outline" size={48} color="#8E8E93" />
-            <Text style={styles.emptyWorkoutText}>No workout logged today</Text>
-            <Text style={styles.emptyWorkoutSubtext}>Switch to the Workouts tab to log one</Text>
-          </View>
+          // Reminder Card: No workout logged yet - show scheduled workout
+          <TouchableOpacity
+            style={styles.workoutReminderCard}
+            onPress={() => router.push('/(tabs)/workouts')}
+            activeOpacity={0.8}
+          >
+            <View style={styles.workoutReminderIconWrapper}>
+              <Ionicons
+                name={isRestDay ? 'moon-outline' : 'barbell-outline'}
+                size={32}
+                color={isRestDay ? '#8E8E93' : '#FF6B35'}
+              />
+            </View>
+            <View style={styles.workoutReminderContent}>
+              <Text style={styles.workoutReminderTitle}>
+                {isRestDay ? 'Scheduled Rest Day' : 'Workout Not Completed Yet'}
+              </Text>
+              <Text style={styles.workoutReminderSubtext}>
+                {isRestDay
+                  ? 'Tap to log light activity or rest'
+                  : `Today's focus: ${scheduledFocus}`}
+              </Text>
+              {/* Scheduled day indicator on reminder card too */}
+              <View style={[styles.reminderDayIndicator, { backgroundColor: scheduledDay?.color || '#007AFF' }]}>
+                <Text style={styles.reminderDayIndicatorText}>{fullDayLabel}</Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color="#8E8E93" />
+          </TouchableOpacity>
         )}
       </View>
     );
@@ -682,11 +767,21 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#E5E5EA',
   },
+  workoutCardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   workoutCardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    flex: 1,
+  },
+  workoutCardMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   workoutCardTitleRow: {
     flexDirection: 'row',
@@ -728,6 +823,71 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
     marginTop: 4,
     textAlign: 'center',
+  },
+  // Scheduled day badge on workout card
+  scheduledDayBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  scheduledDayBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFF',
+  },
+  // Delete button
+  deleteButton: {
+    padding: 4,
+    marginLeft: 4,
+  },
+  // Reminder card day indicator
+  reminderDayIndicator: {
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  reminderDayIndicatorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFF',
+  },
+  // Workout Reminder Card (when no workout logged)
+  workoutReminderCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E5E5EA',
+  },
+  workoutReminderIconWrapper: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: '#FFF5F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  workoutReminderContent: {
+    flex: 1,
+  },
+  workoutReminderTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  workoutReminderSubtext: {
+    fontSize: 13,
+    color: '#8E8E93',
+    marginTop: 2,
   },
   // 30-Day Activity Grid
   gridHeader: {
