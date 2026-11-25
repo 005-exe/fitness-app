@@ -378,7 +378,7 @@ export default function RecipesScreen() {
             <Ionicons
               name={isSelected ? 'checkbox' : 'checkbox-outline'}
               size={24}
-              color={isSelected ? '#007AFF' : '#8E8E93'}
+              color={isSelected ? '#0F172A' : '#64748B'}
             />
           </View>
           <View style={styles.recipeCardContent}>
@@ -386,7 +386,7 @@ export default function RecipesScreen() {
               <View style={styles.recipeCardTitleRow}>
                 <Text style={styles.recipeName}>{item.name}</Text>
                 {item.is_saved && (
-                  <Ionicons name="bookmark" size={20} color="#007AFF" style={styles.bookmarkIcon} />
+                  <Ionicons name="bookmark" size={20} color="#0F172A" style={styles.bookmarkIcon} />
                 )}
               </View>
               <Text style={styles.recipeServings}>
@@ -397,23 +397,23 @@ export default function RecipesScreen() {
             {/* Per-serving macros (primary) */}
             <View style={styles.macroRow}>
               <View style={styles.macroItem}>
-                <Text style={styles.macroValue}>
+                <Text style={styles.macroValueCalories}>
                   {Math.round(item.calories_per_serving || 0)}
                 </Text>
                 <Text style={styles.macroLabel}>kcal</Text>
               </View>
               <View style={styles.macroItem}>
-                <Text style={styles.macroValue}>
+                <Text style={styles.macroValueProtein}>
                   {formatMacro(item.protein_per_serving, 'P')}
                 </Text>
               </View>
               <View style={styles.macroItem}>
-                <Text style={styles.macroValue}>
+                <Text style={styles.macroValueCarbs}>
                   {formatMacro(item.carbs_per_serving, 'C')}
                 </Text>
               </View>
               <View style={styles.macroItem}>
-                <Text style={styles.macroValue}>
+                <Text style={styles.macroValueFat}>
                   {formatMacro(item.fat_per_serving, 'F')}
                 </Text>
               </View>
@@ -448,7 +448,7 @@ export default function RecipesScreen() {
           <View style={styles.recipeCardTitleRow}>
             <Text style={styles.recipeName}>{item.name}</Text>
             {item.is_saved && (
-              <Ionicons name="bookmark" size={20} color="#007AFF" style={styles.bookmarkIcon} />
+              <Ionicons name="bookmark" size={20} color="#0F172A" style={styles.bookmarkIcon} />
             )}
           </View>
           <Text style={styles.recipeServings}>
@@ -459,23 +459,23 @@ export default function RecipesScreen() {
         {/* Per-serving macros (primary) */}
         <View style={styles.macroRow}>
           <View style={styles.macroItem}>
-            <Text style={styles.macroValue}>
+            <Text style={styles.macroValueCalories}>
               {Math.round(item.calories_per_serving || 0)}
             </Text>
             <Text style={styles.macroLabel}>kcal</Text>
           </View>
           <View style={styles.macroItem}>
-            <Text style={styles.macroValue}>
+            <Text style={styles.macroValueProtein}>
               {formatMacro(item.protein_per_serving, 'P')}
             </Text>
           </View>
           <View style={styles.macroItem}>
-            <Text style={styles.macroValue}>
+            <Text style={styles.macroValueCarbs}>
               {formatMacro(item.carbs_per_serving, 'C')}
             </Text>
           </View>
           <View style={styles.macroItem}>
-            <Text style={styles.macroValue}>
+            <Text style={styles.macroValueFat}>
               {formatMacro(item.fat_per_serving, 'F')}
             </Text>
           </View>
@@ -516,7 +516,7 @@ export default function RecipesScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{selectedRecipe.name}</Text>
               <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#8E8E93" />
+                <Ionicons name="close" size={24} color="#64748B" />
               </TouchableOpacity>
             </View>
 
@@ -719,7 +719,7 @@ export default function RecipesScreen() {
                   <Ionicons
                     name={selectedRecipe.is_saved ? 'bookmark' : 'bookmark-outline'}
                     size={22}
-                    color={selectedRecipe.is_saved ? '#FFF' : '#007AFF'}
+                    color={selectedRecipe.is_saved ? '#FFF' : '#0F172A'}
                   />
                   <Text
                     style={[
@@ -777,7 +777,7 @@ export default function RecipesScreen() {
                   setCreateSelectingFoods(false);
                   setCreateSelectedFoodIds(new Set());
                 }}>
-                <Ionicons name="close" size={24} color="#8E8E93" />
+                <Ionicons name="close" size={24} color="#64748B" />
               </TouchableOpacity>
             </View>
 
@@ -833,14 +833,14 @@ export default function RecipesScreen() {
                     onPress={() => setCreateServings((prev) => Math.max(1, prev - 1))}
                     disabled={createServings <= 1}
                   >
-                    <Ionicons name="remove" size={24} color={createServings <= 1 ? '#C7C7CC' : '#007AFF'} />
+                    <Ionicons name="remove" size={24} color={createServings <= 1 ? '#94A3B8' : '#0F172A'} />
                   </TouchableOpacity>
                   <Text style={styles.stepperValue}>{createServings}</Text>
                   <TouchableOpacity
                     style={styles.stepperButton}
                     onPress={() => setCreateServings((prev) => prev + 1)}
                   >
-                    <Ionicons name="add" size={24} color="#007AFF" />
+                    <Ionicons name="add" size={24} color="#0F172A" />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -864,7 +864,7 @@ export default function RecipesScreen() {
                     autoCapitalize="words"
                   />
                   {createLoadingFoods && (
-                    <ActivityIndicator size="small" color="#8E8E93" style={styles.foodSearchLoading} />
+                    <ActivityIndicator size="small" color="#64748B" style={styles.foodSearchLoading} />
                   )}
                 </View>
 
@@ -909,7 +909,7 @@ export default function RecipesScreen() {
                             <Ionicons
                               name={isSelected ? 'checkbox' : 'checkbox-outline'}
                               size={24}
-                              color={isSelected ? '#007AFF' : '#8E8E93'}
+                              color={isSelected ? '#0F172A' : '#64748B'}
                               style={styles.foodResultCheckbox}
                             />
                           )}
@@ -951,7 +951,7 @@ export default function RecipesScreen() {
                               style={styles.ingredientCardDelete}
                               onPress={() => handleDeleteIngredient(index)}
                             >
-                              <Ionicons name="trash-outline" size={20} color="#FF3B30" />
+                              <Ionicons name="trash-outline" size={20} color="#EF4444" />
                             </TouchableOpacity>
                           </View>
 
@@ -978,7 +978,7 @@ export default function RecipesScreen() {
                                 onPress={() => handleUpdateIngredientQuantity(index, ing.quantity_grams - 10)}
                                 disabled={ing.quantity_grams <= 10}
                               >
-                                <Ionicons name="remove" size={18} color={ing.quantity_grams <= 10 ? '#C7C7CC' : '#007AFF'} />
+                                <Ionicons name="remove" size={18} color={ing.quantity_grams <= 10 ? '#94A3B8' : '#0F172A'} />
                               </TouchableOpacity>
                               <TextInput
                                 style={styles.ingredientQtyInput}
@@ -996,7 +996,7 @@ export default function RecipesScreen() {
                                 style={styles.ingredientQtyButton}
                                 onPress={() => handleUpdateIngredientQuantity(index, ing.quantity_grams + 10)}
                               >
-                                <Ionicons name="add" size={18} color="#007AFF" />
+                                <Ionicons name="add" size={18} color="#0F172A" />
                               </TouchableOpacity>
                               <Text style={styles.ingredientQtyUnit}>g</Text>
                             </View>
@@ -1098,7 +1098,7 @@ export default function RecipesScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Premade Recipes</Text>
               <TouchableOpacity onPress={() => setPremadeModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#8E8E93" />
+                <Ionicons name="close" size={24} color="#64748B" />
               </TouchableOpacity>
             </View>
 
@@ -1109,7 +1109,7 @@ export default function RecipesScreen() {
               contentContainerStyle={styles.modalContentInner}
               ListEmptyComponent={
                 <View style={styles.emptyState}>
-                  <Ionicons name="restaurant-outline" size={48} color="#8E8E93" />
+                  <Ionicons name="restaurant-outline" size={48} color="#64748B" />
                   <Text style={styles.emptyText}>No premade recipes</Text>
                   <Text style={styles.emptySubtext}>All recipes are saved</Text>
                 </View>
@@ -1173,7 +1173,7 @@ export default function RecipesScreen() {
           handleSaveRecipe(item.id);
         }}
       >
-        <Ionicons name="bookmark-outline" size={22} color="#007AFF" />
+        <Ionicons name="bookmark-outline" size={22} color="#0F172A" />
       </TouchableOpacity>
     </TouchableOpacity>
   );
@@ -1243,7 +1243,7 @@ export default function RecipesScreen() {
             </View>
             {savedRecipes.length === 0 ? (
               <View style={styles.emptyState}>
-                <Ionicons name="bookmark-outline" size={48} color="#8E8E93" />
+                <Ionicons name="bookmark-outline" size={48} color="#64748B" />
                 <Text style={styles.emptyText}>No saved recipes</Text>
                 <Text style={styles.emptySubtext}>Tap "Add a custom recipe" or browse premade recipes</Text>
               </View>
@@ -1269,7 +1269,7 @@ export default function RecipesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#ECEFF4',
     paddingTop: 16,
   },
   // Skeleton loading
@@ -1280,8 +1280,8 @@ const styles = StyleSheet.create({
   skeletonCard: {
     height: 160,
     marginBottom: 12,
-    borderRadius: 12,
-    backgroundColor: '#E5E5EA',
+    borderRadius: 16,
+    backgroundColor: '#E2E8F0',
   },
   // List
   listHeader: {
@@ -1290,7 +1290,7 @@ const styles = StyleSheet.create({
   listHeaderTitle: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   listContent: {
     padding: 16,
@@ -1305,30 +1305,30 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#0F172A',
     marginTop: 12,
   },
   emptySubtext: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: '#64748B',
     marginTop: 4,
   },
   // Recipe card
   recipeCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
     marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E5E5EA',
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   recipeCardSaved: {
-    borderColor: '#007AFF',
+    borderColor: '#0F172A',
     borderWidth: 2,
   },
   recipeCardHeader: {
@@ -1346,7 +1346,7 @@ const styles = StyleSheet.create({
   recipeName: {
     fontSize: 17,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#0F172A',
     flex: 1,
   },
   bookmarkIcon: {
@@ -1354,8 +1354,9 @@ const styles = StyleSheet.create({
   },
   recipeServings: {
     fontSize: 13,
-    color: '#8E8E93',
-    backgroundColor: '#F2F2F7',
+    fontVariant: ['tabular-nums'],
+    color: '#475569',
+    backgroundColor: '#F1F5F9',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -1364,42 +1365,71 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     marginBottom: 8,
+    gap: 8,
   },
   macroItem: {
     alignItems: 'center',
+    flex: 1,
   },
   macroValue: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#1C1C1E',
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#0F172A',
   },
   macroLabel: {
     fontSize: 11,
-    color: '#8E8E93',
+    color: '#475569',
     marginTop: 2,
+  },
+  // Macro-specific value colors
+  macroValueCalories: {
+    fontSize: 16,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#F97316',
+  },
+  macroValueProtein: {
+    fontSize: 16,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#2563EB',
+  },
+  macroValueCarbs: {
+    fontSize: 16,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#16A34A',
+  },
+  macroValueFat: {
+    fontSize: 16,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#D97706',
   },
   totalMacroRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E5E5EA',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
   },
   totalMacroLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8E8E93',
+    color: '#475569',
   },
   totalMacroValue: {
     fontSize: 12,
-    color: '#8E8E93',
+    fontVariant: ['tabular-nums'],
+    color: '#475569',
     flex: 1,
   },
   // Modal
   modalOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'rgba(15,23,42,0.4)',
   },
   modalContainer: {
     flex: 1,
@@ -1408,25 +1438,27 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
   },
   modalContentWrapper: {
-    backgroundColor: '#FFF',
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingBottom: 32,
     pointerEvents: 'auto',
     maxHeight: '90%',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 20,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
   modalTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#1C1C1E',
+    color: '#0F172A',
     flex: 1,
   },
   modalContent: {
@@ -1439,14 +1471,16 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   modalLabel: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#475569',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
     marginBottom: 8,
   },
   modalDescription: {
     fontSize: 15,
-    color: '#1C1C1E',
+    color: '#0F172A',
     lineHeight: 22,
   },
   previewMacros: {
@@ -1460,12 +1494,13 @@ const styles = StyleSheet.create({
   },
   previewMacroValue: {
     fontSize: 18,
-    fontWeight: '700',
-    color: '#1C1C1E',
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#0F172A',
   },
   previewMacroUnit: {
     fontSize: 13,
-    color: '#8E8E93',
+    color: '#475569',
     marginTop: 2,
   },
   ingredientRow: {
@@ -1473,8 +1508,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
   ingredientInfo: {
     flex: 1,
@@ -1483,11 +1518,11 @@ const styles = StyleSheet.create({
   ingredientName: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   ingredientQuantity: {
     fontSize: 13,
-    color: '#8E8E93',
+    color: '#475569',
     marginTop: 2,
   },
   ingredientMacros: {
@@ -1502,23 +1537,24 @@ const styles = StyleSheet.create({
   ingredientMacroValue: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#1C1C1E',
+    fontVariant: ['tabular-nums'],
+    color: '#0F172A',
   },
   ingredientMacroUnit: {
     fontSize: 11,
-    color: '#8E8E93',
+    color: '#475569',
     marginTop: 1,
   },
   // Docked footer
   modalFooter: {
-    backgroundColor: '#FFF',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E5E5EA',
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
     paddingBottom: 32,
   },
   modalFooterDivider: {
     height: 1,
-    backgroundColor: '#E5E5EA',
+    backgroundColor: '#E2E8F0',
   },
   modalFooterContent: {
     paddingHorizontal: 20,
@@ -1536,17 +1572,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   footerActionButtonPrimary: {
-    backgroundColor: '#FFF',
-    borderColor: '#007AFF',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#0F172A',
   },
   footerActionButtonSaved: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+    backgroundColor: '#0F172A',
+    borderColor: '#0F172A',
   },
   footerActionButtonTextPrimary: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#0F172A',
   },
   footerActionButtonTextSaved: {
     fontSize: 16,
@@ -1559,7 +1595,7 @@ const styles = StyleSheet.create({
   },
   footerLogButton: {
     paddingVertical: 16,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#0F172A',
     borderRadius: 12,
     alignItems: 'center',
   },
@@ -1579,35 +1615,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: '#E2E8F0',
   },
   servingPillActive: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+    backgroundColor: '#0F172A',
+    borderColor: '#0F172A',
   },
   servingPillText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#1C1C1E',
+    fontVariant: ['tabular-nums'],
+    color: '#0F172A',
   },
   servingPillTextActive: {
     color: '#FFF',
   },
   // Live preview
   livePreview: {
-    backgroundColor: '#F0F7FF',
+    backgroundColor: '#F1F5F9',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#D6E4F0',
+    borderColor: '#E2E8F0',
     marginTop: 12,
   },
   livePreviewLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#334155',
     marginBottom: 10,
   },
   // Multi-select action bar
@@ -1617,14 +1654,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#FFF',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
   actionBarText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   actionBarButtons: {
     flexDirection: 'row',
@@ -1635,21 +1672,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionBarButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   actionBarButtonTextPrimary: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#0F172A',
   },
   // List header with add button
   listHeaderRow: {
@@ -1660,7 +1697,7 @@ const styles = StyleSheet.create({
   headerAddButton: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#0F172A',
     borderRadius: 8,
   },
   headerAddButtonText: {
@@ -1670,12 +1707,12 @@ const styles = StyleSheet.create({
   },
   // Recipe card selecting state
   recipeCardSelecting: {
-    backgroundColor: '#F8F8F8',
+    backgroundColor: '#F1F5F9',
   },
   recipeCardSelected: {
-    borderColor: '#007AFF',
+    borderColor: '#0F172A',
     borderWidth: 2,
-    backgroundColor: '#F0F7FF',
+    backgroundColor: '#F1F5F9',
   },
   recipeCardSelectCheckbox: {
     padding: 8,
@@ -1688,19 +1725,21 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   createLabel: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#475569',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
     marginBottom: 8,
   },
   createInput: {
-    backgroundColor: '#FFF',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: '#E2E8F0',
     borderRadius: 10,
     padding: 14,
     fontSize: 16,
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   createInputMultiline: {
     minHeight: 100,
@@ -1717,7 +1756,8 @@ const styles = StyleSheet.create({
   stepperValue: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#1C1C1E',
+    fontVariant: ['tabular-nums'],
+    color: '#0F172A',
     minWidth: 40,
     textAlign: 'center',
   },
@@ -1733,18 +1773,18 @@ const styles = StyleSheet.create({
   createSectionTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   createSectionCount: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: '#64748B',
   },
   foodSearchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: '#E2E8F0',
     borderRadius: 10,
     paddingHorizontal: 12,
     marginBottom: 12,
@@ -1753,16 +1793,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     fontSize: 16,
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   foodSearchLoading: {
     marginLeft: 8,
   },
   foodResults: {
     maxHeight: 300,
-    backgroundColor: '#FFF',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: '#E2E8F0',
     borderRadius: 10,
     marginBottom: 16,
   },
@@ -1771,11 +1811,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
   foodResultItemSelected: {
-    backgroundColor: '#F0F7FF',
+    backgroundColor: '#F1F5F9',
   },
   foodResultInfo: {
     flex: 1,
@@ -1784,11 +1824,11 @@ const styles = StyleSheet.create({
   foodResultName: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   foodResultMacros: {
     fontSize: 12,
-    color: '#8E8E93',
+    color: '#475569',
     marginTop: 2,
   },
   foodResultCheckbox: {
@@ -1799,14 +1839,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 14,
-    backgroundColor: '#F0F7FF',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E5E5EA',
+    backgroundColor: '#F1F5F9',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
   },
   addSelectedButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#334155',
   },
   addedIngredientsList: {
     marginTop: 16,
@@ -1814,13 +1854,13 @@ const styles = StyleSheet.create({
   addedIngredientsTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#0F172A',
     marginBottom: 12,
   },
   ingredientCard: {
-    backgroundColor: '#FFF',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: '#E2E8F0',
     borderRadius: 10,
     padding: 12,
     marginBottom: 10,
@@ -1837,7 +1877,7 @@ const styles = StyleSheet.create({
   ingredientCardFoodName: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   ingredientCardDelete: {
     padding: 4,
@@ -1857,7 +1897,8 @@ const styles = StyleSheet.create({
   ingredientCardMacro: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#1C1C1E',
+    fontVariant: ['tabular-nums'],
+    color: '#0F172A',
   },
   ingredientCardQuantity: {
     flexDirection: 'row',
@@ -1870,33 +1911,36 @@ const styles = StyleSheet.create({
   ingredientQtyInput: {
     width: 60,
     height: 36,
-    backgroundColor: '#FFF',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: '#E2E8F0',
     borderRadius: 8,
     paddingHorizontal: 8,
     fontSize: 15,
     fontWeight: '600',
-    color: '#1C1C1E',
+    fontVariant: ['tabular-nums'],
+    color: '#0F172A',
     textAlign: 'center',
   },
   ingredientQtyUnit: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#8E8E93',
+    color: '#64748B',
   },
   createPreview: {
     marginTop: 20,
     padding: 16,
-    backgroundColor: '#F0F7FF',
+    backgroundColor: '#F1F5F9',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#D6E4F0',
+    borderColor: '#E2E8F0',
   },
   createPreviewLabel: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#334155',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
     marginBottom: 10,
   },
   createPreviewMacros: {
@@ -1911,12 +1955,13 @@ const styles = StyleSheet.create({
   },
   createPreviewValue: {
     fontSize: 18,
-    fontWeight: '700',
-    color: '#1C1C1E',
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#0F172A',
   },
   createPreviewUnit: {
     fontSize: 13,
-    color: '#8E8E93',
+    color: '#475569',
     marginTop: 2,
   },
   footerActionButtonSecondary: {
@@ -1927,13 +1972,13 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     borderWidth: 1,
-    backgroundColor: '#FFF',
-    borderColor: '#E5E5EA',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
   },
   footerActionButtonTextSecondary: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   // Section header for saved recipes
   sectionHeader: {
@@ -1942,14 +1987,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#FFF',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
-    color: '#1C1C1E',
+    color: '#0F172A',
   },
   addCustomButton: {
     flexDirection: 'row',
@@ -1957,33 +2002,33 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#F0F7FF',
+    backgroundColor: '#F1F5F9',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#D6E4F0',
+    borderColor: '#E2E8F0',
   },
   addCustomButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#334155',
   },
   // Premade recipe item (in modal)
   premadeRecipeItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#FFF',
-    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
     padding: 16,
     marginBottom: 12,
     marginHorizontal: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E5E5EA',
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   premadeRecipeContent: {
     flex: 1,
@@ -1998,38 +2043,42 @@ const styles = StyleSheet.create({
   premadeRecipeName: {
     fontSize: 17,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#0F172A',
     flex: 1,
   },
   premadeRecipeServings: {
     fontSize: 13,
-    color: '#8E8E93',
-    backgroundColor: '#F2F2F7',
+    fontVariant: ['tabular-nums'],
+    color: '#475569',
+    backgroundColor: '#F1F5F9',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
   },
   premadeRecipeDescription: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: '#475569',
     marginBottom: 10,
     lineHeight: 20,
   },
   premadeRecipeMacros: {
     flexDirection: 'row',
     justifyContent: 'space-around',
+    gap: 8,
   },
   premadeMacroItem: {
     alignItems: 'center',
+    flex: 1,
   },
   premadeMacroValue: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#1C1C1E',
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#0F172A',
   },
   premadeMacroLabel: {
     fontSize: 10,
-    color: '#8E8E93',
+    color: '#475569',
     marginTop: 2,
   },
   premadeSaveButton: {
