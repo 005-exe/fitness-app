@@ -64,7 +64,7 @@ INSERT INTO `foods` (`name`, `calories_per_100g`, `protein_per_100g`, `carbs_per
 ('Lentils (cooked)', 116, 9, 20, 0.4, 'legume');
 
 -- ============================================
--- EXERCISES (24 items)
+-- EXERCISES (34 items)
 -- ============================================
 INSERT INTO `exercises` (`name`, `muscle_group`, `equipment`) VALUES
 -- CHEST
@@ -73,29 +73,39 @@ INSERT INTO `exercises` (`name`, `muscle_group`, `equipment`) VALUES
 ('Push-Ups', 'chest', 'bodyweight'),
 ('Chest Fly (Dumbbell)', 'chest', 'dumbbell'),
 ('Dips (Chest Focus)', 'chest', 'bodyweight'),
+('Dumbbell Floor Press', 'chest', 'dumbbell'),
 
 -- BACK
 ('Pull-Ups', 'back', 'bodyweight'),
 ('Lat Pulldown', 'back', 'machine'),
 ('Barbell Row', 'back', 'barbell'),
 ('Single-Arm Dumbbell Row', 'back', 'dumbbell'),
+('Dumbbell Rows', 'back', 'dumbbell'),
 ('Seated Cable Row', 'back', 'cable'),
 
 -- LEGS
 ('Back Squat (Barbell)', 'legs', 'barbell'),
 ('Romanian Deadlift', 'legs', 'barbell'),
+('Dumbbell Romanian Deadlifts', 'legs', 'dumbbell'),
 ('Leg Press', 'legs', 'machine'),
 ('Walking Lunges', 'legs', 'dumbbell'),
 ('Leg Curls (Machine)', 'legs', 'machine'),
+('Goblet Squats', 'legs', 'dumbbell'),
+('Bulgarian Split Squats', 'legs', 'dumbbell'),
+('Single-Leg Calf Raises', 'legs', 'dumbbell'),
 
 -- SHOULDERS
 ('Overhead Press (Barbell)', 'shoulders', 'barbell'),
+('Overhead Dumbbell Press', 'shoulders', 'dumbbell'),
 ('Lateral Raises (Dumbbell)', 'shoulders', 'dumbbell'),
 ('Face Pulls', 'shoulders', 'cable'),
+('Rear Delt Raises', 'shoulders', 'dumbbell'),
 
 -- ARMS
 ('Bicep Curls (Dumbbell)', 'arms', 'dumbbell'),
+('Dumbbell Curls', 'arms', 'dumbbell'),
 ('Tricep Pushdowns', 'arms', 'cable'),
+('Overhead Triceps Extension', 'arms', 'dumbbell'),
 ('Hammer Curls', 'arms', 'dumbbell'),
 
 -- CORE

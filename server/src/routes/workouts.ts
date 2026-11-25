@@ -193,6 +193,54 @@ router.post('/', validate({ body: workoutBody }), async (req, res) => {
 });
 
 /**
+ * PUT /api/workouts/:id
+ * Update a workout with exercises and sets (replaces all exercises/sets)
+ */
+router.put('/:id', validate({ params: workoutIdParams, body: workoutBody }), async (req, res) => {
+  const { id } = req.params as { id: string };
+  const { name, date, duration_minutes, notes, exercises } = req.body;
+
+  // Verify workout exists and belongs to user
+  const existing = await queryOne('SELECT * FROM `workouts` WHERE `id` = ? AND `user_id` = ?', [id, userId]);
+  if (!existing) {
+    return res.status(404).json({ error: 'Workout not found' });
+  }
+
+  // Update workout
+  await execute(
+    `UPDATE \`workouts\` SET \`name\` = ?, \`date\` = ?, \`duration_minutes\` = ?, \`notes\` = ?
+     WHERE \`id\` = ? AND \`user_id\` = ?`,
+    [name || null, date, duration_minutes || null, notes || null, id, userId]
+  );
+
+  // Delete existing exercises (cascades to sets via FK)
+  await execute('DELETE FROM `workout_exercises` WHERE `workout_id` = ?', [id]);
+
+  // Re-insert exercises and sets
+  for (let i = 0; i < exercises.length; i++) {
+    const ex = exercises[i];
+    const exResult = await execute(
+      `INSERT INTO \`workout_exercises\` (\`workout_id\`, \`exercise_id\`, \`order_index\`)
+       VALUES (?, ?, ?)`,
+      [id, ex.exercise_id, i]
+    );
+
+    const workoutExerciseId = exResult.insertId;
+
+    for (let j = 0; j < ex.sets.length; j++) {
+      const set = ex.sets[j];
+      await execute(
+        `INSERT INTO \`workout_sets\` (\`workout_exercise_id\`, \`set_number\`, \`reps\`, \`weight_kg\`, \`is_completed\`)
+         VALUES (?, ?, ?, ?, ?)`,
+        [workoutExerciseId, j + 1, set.reps, set.weight_kg, false]
+      );
+    }
+  }
+
+  res.json({ id: Number(id), message: 'Workout updated' });
+});
+
+/**
  * DELETE /api/workouts/:id
  * Delete a workout (cascades to exercises and sets)
  */

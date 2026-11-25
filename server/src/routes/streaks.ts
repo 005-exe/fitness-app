@@ -15,6 +15,11 @@ const restDayBody = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
+const restDayQuery = z.object({
+  date_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  date_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
 /**
  * GET /api/streaks
  * Get current streak, longest streak, last active date
@@ -22,6 +27,32 @@ const restDayBody = z.object({
 router.get('/', async (_req, res) => {
   const streakData = await getStreakData(userId);
   res.json(streakData);
+});
+
+/**
+ * GET /api/streaks/rest-days
+ * List rest days in a date range (for Dashboard 30-day grid)
+ * Query: ?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD
+ */
+router.get('/rest-days', validate({ query: restDayQuery }), async (req, res) => {
+  const { date_from, date_to } = req.query as { date_from?: string; date_to?: string };
+  const pool = (await import('../config/db')).default;
+
+  let query = 'SELECT date FROM rest_days WHERE user_id = ?';
+  const params: (string | number)[] = [userId];
+
+  if (date_from) {
+    query += ' AND date >= ?';
+    params.push(date_from);
+  }
+  if (date_to) {
+    query += ' AND date <= ?';
+    params.push(date_to);
+  }
+  query += ' ORDER BY date ASC';
+
+  const [rows] = await pool.execute(query, params);
+  res.json(rows.map((r: { date: string }) => r.date));
 });
 
 /**

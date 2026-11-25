@@ -27,6 +27,7 @@ export interface FoodLog {
   created_at: string;
   // Joined fields (from API response)
   food?: Food;
+  food_name?: string; // API returns food_name directly for logs
   calories?: number;
   protein?: number;
   carbs?: number;
@@ -128,7 +129,11 @@ export interface WorkoutExercise {
   workout_id: number;
   exercise_id: number;
   order_index: number;
-  // Joined
+  // Joined (from API: exercise_name, muscle_group, equipment come directly on workout_exercises rows)
+  exercise_name?: string;
+  muscle_group?: string | null;
+  equipment?: string | null;
+  // Legacy nested object (for compatibility)
   exercise?: Exercise;
   sets?: WorkoutSet[];
 }
@@ -196,3 +201,29 @@ export const EQUIPMENT_TYPES = [
   'kettlebell',
   'band',
 ] as const;
+
+// ============================================
+// WORKOUT SCHEDULE (Weekly Plan)
+// ============================================
+
+export interface ScheduleExercise {
+  exerciseId: number;
+  name: string;
+  sets: number;
+  reps: number;
+  repsDisplay?: string; // e.g., "8–10 per leg" for badge display while keeping numeric reps for API
+  muscleGroup?: string;
+  equipment?: string;
+  orderIndex: number;
+}
+
+export interface ScheduleDay {
+  dayOfWeek: number; // 0 = Sunday, 6 = Saturday
+  label: string; // 'Sun', 'Mon', etc.
+  fullLabel: string; // 'Sunday', 'Monday', etc.
+  focus: string; // 'Push', 'Legs', 'Pull', 'Rest'
+  isRestDay: boolean;
+  color: string; // Hex color for the day
+  exercises: ScheduleExercise[];
+  isCustom: boolean; // true for user-added days, false for pre-seeded
+}

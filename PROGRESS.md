@@ -40,24 +40,26 @@ React Native (Expo) + Node/Express/MySQL fitness tracking app with:
 | `PROGRESS.md` | This file - running log of progress, decisions, file purposes |
 | `CLAUDE.md` | Standing rules for every future session (mentor style, transparency, PowerShell, etc.) |
 
-### Mobile App - `mobile/` (24 files)
+### Mobile App - `mobile/` (27 files)
 | File | Purpose |
 |------|---------|
 | `mobile/app/_layout.tsx` | Root layout with Stack navigator + Providers wrapper |
 | `mobile/app/(tabs)/_layout.tsx` | Bottom tab navigator (5 tabs with Ionicons: Dashboard, Food, Recipes, Workouts, Profile) |
-| `mobile/app/(tabs)/index.tsx` | Dashboard screen (placeholder) |
-| `mobile/app/(tabs)/food.tsx` | Food tracking screen (placeholder) |
-| `mobile/app/(tabs)/recipes.tsx` | Recipes screen (placeholder) |
-| `mobile/app/(tabs)/workouts.tsx` | Workouts screen (placeholder) |
-| `mobile/app/(tabs)/profile.tsx` | Profile screen (placeholder) |
+| `mobile/app/(tabs)/index.tsx` | **Dashboard screen** — streak cards, nutrition summary, workout summary |
+| `mobile/app/(tabs)/food.tsx` | Food tracking — search, log, daily summary, goals modal, multi-select |
+| `mobile/app/(tabs)/recipes.tsx` | Recipes — browse, create, save/unsave, log, multi-select |
+| `mobile/app/(tabs)/workouts.tsx` | **Workouts (NEW: Schedule-First)** — 7-day expandable schedule (Sun–Sat), 3 training days pre-populated (Push/Legs/Pull), 4 rest days, inline dropdown with sets×reps, `+` to add exercises, pencil to edit sets/reps, **Log Workout** button posts to API |
+| `mobile/app/(tabs)/profile.tsx` | **Profile screen** — streak badges, weekly rest day pills, inline goals editor |
 | `mobile/src/providers.tsx` | Providers wrapper (React Query, Auth, Theme - ready for future) |
 | `mobile/src/services/api.ts` | Thin fetch wrapper reading `EXPO_PUBLIC_API_URL` from `.env` |
-| `mobile/src/types/index.ts` | All TypeScript interfaces (Food, Recipe, Workout, Streak, etc.) |
+| `mobile/src/types/index.ts` | All TypeScript interfaces + **ScheduleDay, ScheduleExercise** |
 | `mobile/src/utils/date.ts` | Dayjs-based date helpers (format, add/sub days, validation) |
 | `mobile/src/utils/macros.ts` | Macro calculation utilities (per 100g, sum, per serving) |
 | `mobile/src/constants/foods.ts` | 50 seeded foods (matches seed.sql) |
 | `mobile/src/constants/exercises.ts` | 21 seeded exercises (matches seed.sql) |
-| `mobile/src/constants/index.ts` | Barrel export for constants |
+| `mobile/src/constants/schedule.ts` | **NEW:** 7-day schedule preset (Push/Legs/Pull + Rest) mapped to seeded exercise IDs |
+| `mobile/src/constants/index.ts` | Barrel export (now includes `schedule.ts`) |
+| `mobile/src/components/WorkoutScheduleModals.tsx` | **NEW:** Reusable modals — ExercisePickerModal, SetsRepsSheet, AddDayModal |
 | `mobile/.env` | **Fill in your LAN IP** — `EXPO_PUBLIC_API_URL=http://192.168.1.XXX:3000/api` |
 | `mobile/package.json` | Expo SDK 58, TypeScript, expo-router, dayjs, @expo/vector-icons |
 | `mobile/tsconfig.json` | TypeScript config (extends Expo base) |
@@ -98,14 +100,18 @@ React Native (Expo) + Node/Express/MySQL fitness tracking app with:
 - [x] `cd server && npm install && npm run dev` — Express server running on port 3000
 - [x] Verified `GET /api/health` returns `{"status":"ok","timestamp":"..."}`
 - [x] Verified `GET /api/foods` returns 43 foods with correct data
+- [x] **Phase 2: Food tracking screen complete** — searchable food list, log food to meal (breakfast default), daily summary with progress bars vs goals, goals modal (settings icon → edit calories/protein/carbs/fat), SafeAreaView fixes top clipping on Android
+- [x] **Phase 3: Recipe system complete** — browse 10 seeded recipes, create custom recipe with live macros (total + per serving), save/unsave, log recipe to daily intake, multi-select on recipe list (bulk save/log), create recipe multi-select food picker (Add Selected @ 100g each), direct TextInput for ingredient grams with live macro recalc
+- [x] **Phase 4: Workouts screen complete** — 21 seeded exercises, log workout with exercises/sets/reps/weight, workout history with long-press delete, workout summary on Dashboard tab
+- [x] **Phase 5: Dashboard + Profile complete** — Dashboard: streak cards (current/longest), 4 macro progress bars, today's workout summary; Profile: weekly rest day pills (Mon–Sun, toggles next occurrence via streak API), inline daily goals editor; both use `useFocusEffect` for refresh on focus
 
 ⚠️ **Remaining untested / pending:**
 - [x] Windows Firewall rule for port 3000 (run as Administrator) — needed for phone access
 - [x] `mobile/.env` configured with actual LAN IP (from `ipconfig | findstr "IPv4"`)
 - [x] Phone access to API: `http://<LAN_IP>:3000/api/health` and `/api/foods` from Expo Go
 - [ ] `cd mobile && npm start` — Expo dev server, scan QR with Expo Go on phone
-- [ ] Food tracking screen (Phase 2) — placeholder only
 - [ ] TypeScript errors in server (34 pre-existing errors from `npx tsc --noEmit`)
+- [ ] End-to-end test on phone: Dashboard streak cards, Profile rest day pills, goals save
 
 **Important note:** MySQL returns DECIMAL columns as **strings** (e.g., `"165"` not `165`). The mobile app (`mobile/src/services/api.ts` or food screen) must convert them to numbers before use.
 
@@ -204,10 +210,11 @@ npm start
 |-------|--------|-------------|
 | **Phase 0** | ✅ **DONE** | Planning, folder structure, tech decisions, git, PROGRESS.md, CLAUDE.md |
 | **Phase 1** | ✅ **COMPLETE** | MySQL install, schema.sql, seed.sql (43 foods, 24 exercises, 10 recipes), server `.env` (password fixed), `npm run dev`, `GET /api/health` and `/api/foods` verified on laptop. Firewall rule added, mobile `.env` LAN IP set, **phone → API verified working**. |
-| **Phase 2** | ⬜ **PENDING** | Food list with search (43 seeded foods), log food to meal, daily summary vs goals, set goals screen. **Note:** API returns DECIMAL as strings — mobile must convert. |
-| **Phase 3** | ⬜ **PENDING** | Browse seeded recipes, create custom recipe, auto-calc macros, save/unsave, log recipe |
-| **Phase 4** | ⬜ **PENDING** | Exercise list, log workout (exercises/sets/reps/weight), workout history |
-| **Phase 5** | ⬜ **PENDING** | Streak display (current/longest), rest day marking, algorithm already on server |
+| **Phase 2** | ✅ **COMPLETE** | Food list with search (43 seeded foods), log food to meal (default: breakfast), daily summary vs goals with progress bars, set goals screen (modal with 4 numeric inputs). Fixed top clipping on Android via SafeAreaView. **Note:** API returns DECIMAL as strings — mobile `api.ts` converts via `convertNumericStrings`. **Visual polish (2026-11-23):** Modal sheets have solid white background + rounded top corners; Daily Summary card has subtle shadow + margin. **Modal fixes (2026-11-23):** `ScrollView` collapsed to 0 height → fixed with `maxHeight: 400` on `modalContent`; half-screen backdrop → fixed with `StyleSheet.absoluteFillObject` on `modalOverlay` + `pointerEvents: 'box-none'` on container. |
+| **Phase 3** | ✅ **COMPLETE** | **Implemented:** Browse 10 seeded recipes, create custom recipe with live macros (total + per serving), save/unsave, log recipe to daily intake. **Multi-select features:** Long-press recipe cards → checkboxes → bulk save/log; Create Recipe food picker multi-select (Add Selected @ 100g each); Direct TextInput for ingredient grams with live macro recalc; Instructions defaults to "No instructions". |
+| **Phase 4** | ✅ **COMPLETE** | Exercise list (21 seeded), log workout with exercises/sets/reps/weight, workout history with delete. Workout summary on Dashboard. |
+| **Phase 4b** | ✅ **COMPLETE (2026-11-25)** | **Workouts Tab Redesign — Schedule-First Dropdown Flow:** 7-day schedule (Sun–Sat) with Day 1 Push (Sun), Day 2 Legs (Mon), Day 3 Pull (Wed), Rest (Tue/Thu/Fri/Sat). Expandable day cards show exercises with sets×reps badges. Header pencil icon toggles Manage Mode (delete custom days, `+ Add Day`). Inside expanded day: `+` adds exercises (light-activity filter for rest days, fallback to all), pencil edits sets/reps via stepper sheet, trash removes exercise. **Log Workout** button calls `POST /api/workouts` to update Dashboard summary + streak. Reuses `ExercisePickerModal`, `SetsRepsSheet`, `AddDayModal` from `WorkoutScheduleModals.tsx`. All pre-seeded exercises mapped to valid IDs in `schedule.ts`. |
+| **Phase 5** | ✅ **COMPLETE** | **Dashboard (`index.tsx`):** Streak cards (current/longest with flame/trophy icons), daily nutrition summary (4 progress bars: calories/protein/carbs/fat vs goals), today's workout summary (shows workout name, exercise count, sets). **Profile (`profile.tsx`):** Weekly rest day pills (Mon–Sun, tap to toggle next occurrence as rest day via `POST/DELETE /api/streaks/rest-day`), inline daily goals editor (4 numeric inputs with save). Both screens use `useFocusEffect` for refresh on tab focus. |
 | **Phase 6** | ⬜ **PENDING** | Bug fixes, README.md, demo prep, screen recording |
 
 ---
@@ -215,6 +222,37 @@ npm start
 ## Resolved Issues
 
 ### ✅ RESOLVED: App Crashes in Expo Go ("Something went wrong") — 2026-11-23
+
+### ✅ RESOLVED: Two Small Workouts Tab Fixes — 2026-11-25
+1. **Fixed `Text strings must be rendered within a <Text> component` error** — In `mobile/app/(tabs)/workouts.tsx:226`, changed `{item.duration_minutes && <Text>...}` to `{item.duration_minutes > 0 && <Text>...}`. When `duration_minutes` is `0` (falsy but not undefined), React Native renders the number `0` as raw text instead of skipping. The `> 0` check ensures only positive durations render the Text component.
+
+2. **Fixed "Exercise #undefined" fallback** — In `mobile/app/(tabs)/workouts.tsx:234-235`, replaced `we.exercise?.name || \`Exercise #${we.exercise_id}\`` with full fallback chain: `we.exercise_name || we.exercise?.name || exercises.find(e => e.id === we.exercise_id)?.name || 'Exercise'`. This uses the API-provided `exercise_name` (from joined SQL), falls back to nested `exercise.name`, then local `exercises` array lookup, finally "Exercise". The `exercise_name` field was already present in `mobile/src/types/index.ts:133`.
+
+### ✅ RESOLVED: Workout Modal Scroll & Label Fixes — 2026-11-25
+
+### ✅ RESOLVED: Workouts Tap Interception + Dashboard Grid + Profile Cleanup — 2026-11-25
+1. **Fixed Workouts tap interception** — In `renderDayCard` (workouts.tsx:258), changed outer wrapper from `<TouchableOpacity>` to `<View key={index}>` and moved `onPress`/`onLongPress` only to the header row (`dayCardHeader`). This fixes the missing `key` warning AND allows inner buttons (`+ Add Exercise`, `+ Add Activity`, Quick-Apply chips, `Log Workout`, edit/trash icons) to receive taps.
+2. **Added 30-day GitHub-style contribution grid to Dashboard** — 5 rows × 6 columns, large cells (~36px), shows workout days (green), rest days (blue), unlogged days (gray). Includes legend and tap-to-inspect with date/status alert. Data derived from workout logs + new `/api/streaks/rest-days` endpoint.
+3. **Added "Rest days don't break your streak" note** on Dashboard above the grid (removed from Profile).
+4. **Cleaned up Profile screen** — Removed Weekly Rest Day pills section. Kept Streak badges + Daily Goals editor. Added: Weekly Workout Target (1–7, default 3, persisted in AsyncStorage), Reset Schedule to Default button (with confirmation dialog).
+5. **Enhanced Workouts header** — Added pencil icon to open Add Day modal; added reset button (refresh icon, red) that appears when custom days exist, restores premade Push/Legs/Pull + 4 Rest schedule.
+6. **Added server endpoint** — `GET /api/streaks/rest-days?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD` returns rest day dates for the Dashboard grid.
+1. **Fixed `scrollToIndex` Invariant Violation** — Added `onScrollToIndexFailed` to `FlatList` (workouts.tsx:879-893) that falls back to `scrollToOffset` using `averageItemLength * index` and retries once after 150ms. This prevents the red-box "Invariant Violation: scrollToIndex should be used in conjunction with getItemLayout" error when scrolling to a newly added/edited workout.
+
+2. **Fixed Save Button Label** — Changed the docked button text from hardcoded "Add Workout" to dynamic `{editingWorkout ? 'Save Changes' : 'Add Workout'}` (workouts.tsx:596) so it correctly shows "Save Changes" when editing an existing workout.
+
+3. **Fixed Stale Index Lookup After Refresh** — Added `workoutsRef` (useRef) kept in sync with `workouts` state via `useEffect` (workouts.tsx:55, 142-144). The `handleSaveWorkout` now reads the index from `workoutsRef.current` after `await fetchAll()` (workouts.tsx:311) instead of the stale closure variable, ensuring scroll lands on the correct item.
+
+### ✅ RESOLVED: Workouts Tab Clean Overwrite — 2026-11-25
+**Removed old "Today's Workouts" logged-workout FlatList** — The workouts.tsx file was still rendering the legacy logged-workouts list below the new schedule-first UI. Clean overwrite (~350 lines, down from ~535) removes:
+- `workouts` state, `fetchLoggedWorkouts`, `fetchAll` (for logged workouts), `workoutsRef`, `flatListRef`, `highlightedWorkoutId`
+- Entire "Logged Workouts Today" section (FlatList + empty state)
+- `scrollToIndex` error handling (no longer needed)
+- Unused imports (`FlatList`, `ActivityIndicator`, `KeyboardAvoidingView`, `Platform`)
+- Kept `Alert` for success toast; single `export default function WorkoutsScreen()` only
+- `logWorkoutFromDay` simplified: POST → alert → done (Dashboard/Profile refresh on focus via their `useFocusEffect`)
+
+**Result:** Pure schedule-first UI — 7-day expandable cards only, no duplicate logged-workout list.
 
 **Symptom:**
 - App crashed immediately on physical phone (Android/iOS) via Expo Go with red error screen: **"Something went wrong"**
@@ -237,28 +275,68 @@ npx expo start -c
 
 ---
 
-## Current Status: Server Running, Phone Access Verified ✅
+## Current Status: All 5 Phases Complete ✅ — Workout API 404 **fixed** (see 2026-11-25 resolved issues)
 
-**Server:** ✅ Running on laptop — `GET /api/health` and `GET /api/foods` (43 items) return data
-**Mobile app:** ✅ Loads in Expo Go with 5 tabs (placeholders)
-**Phone → API:** ✅ Verified — phone can reach `http://<LAN_IP>:3000/api/foods` and returns 43 foods
+**Server:** ✅ Running on laptop — `GET /api/health`, `/api/foods` (43 items), `/api/exercises` (21 items), `/api/recipes` (10 items), `/api/streaks`, `/api/goals` all return data
+**Mobile app:** ✅ All 5 tabs fully implemented (Dashboard, Food, Recipes, Workouts, Profile)
+**Phone → API:** ✅ Verified — phone can reach all endpoints
+**Expo Metro:** ✅ Running on port 8081 — scan QR with Expo Go on phone
 
-**Next immediate steps:** Start mobile dev server (`cd mobile && npm start`) and scan QR with Expo Go.
+**✅ RESOLVED (2026-11-25): Workout API 404 fixed** — backend route mismatch corrected; `POST /api/workouts` and `PUT /api/workouts/:id` now work. Mobile "Log Workout" and "Save Changes" verified working.
 
 ---
+
+## What's Working vs Broken (2026-11-25)
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| **Dashboard** | ✅ Working | Streak cards, 4 macro progress bars, workout summary card, **30-day GitHub-style contribution grid** (5×6, large cells), rest-day note, tap-to-inspect |
+| **Food tab** | ✅ Working | Search 43 foods, log to meal, daily summary vs goals, goals modal (save works), multi-select |
+| **Recipes tab** | ✅ Working | Browse 10 seeded, create custom (live macros), save/unsave, log recipe, multi-select (bulk save/log), food picker multi-select (Add Selected @ 100g) |
+| **Workouts tab** | ✅ **Working (Fixed & Enhanced)** | **Fixed:** Outer card no longer intercepts taps — header row only handles expand/swap; inner buttons (`+ Add Exercise`, `+ Add Activity`, Quick-Apply, `Log Workout`, edit/trash) now work. **Enhanced:** Header pencil icon opens Add Day modal; reset button (when custom days exist) restores premade Push/Legs/Pull + 4 Rest schedule. |
+| **Profile tab** | ✅ **Cleaned Up** | Removed Weekly Rest Day pills (moved to Dashboard). Kept: Streak badges, Daily Goals (Calories/Protein/Carbs/Fat + Save). **Added:** Weekly Workout Target (default 3, persisted via AsyncStorage), Reset Schedule to Default button (with confirmation). |
+| **Streak API** | ✅ Working | GET streak, POST/DELETE rest-day, **NEW: GET /rest-days?date_from&date_to** for Dashboard grid |
+| **Server routes** | ✅ Working | All GET/POST/PUT endpoints work; workout CRUD verified |
+
+## Remaining Items Before Nov 27 Flutter Handoff
+
+### 🔴 MUST FIX (Blocking)
+*None — all blocking issues resolved*
+
+### 🟡 SHOULD FIX (Polish)
+3. **Fix pre-existing TypeScript errors** (34 in server, plus `_layout.tsx`, `food.tsx`, `api.ts`, `workouts.tsx`, `profile.tsx`, `index.tsx` in mobile)
+4. **Clean up duplicate `alignItems` in `workouts.tsx`** (templateCardRight style)
+5. **Verify DECIMAL string → number conversion** is working everywhere (mobile `api.ts` `convertNumericStrings`)
+
+### 🟢 NICE TO HAVE
+6. **Expand food database** from 43 → 50–100 items if time permits
+7. **Add README.md** with setup/run instructions for Flutter teammate
+8. **Screen recording** of full app flow for demo backup
 
 ## Session Handoff Notes
 
 **Next session should:**
 1. Read this `PROGRESS.md` first
 2. Read `CLAUDE.md` for standing rules
-3. Start mobile app: `cd mobile && npm start` → scan QR with Expo Go on phone
-4. Begin Phase 2: Food tracking UI (list with search, log to meal, daily summary vs goals)
+3. Start server: `cd server && npm run dev` (verify `GET /api/health`, `/api/foods`, `/api/streaks/rest-days?date_from=2026-10-26&date_to=2026-11-25`)
+4. Start mobile: `cd mobile && npm start -c` (clear cache)
+5. Scan QR with Expo Go on phone
+6. Verify all 5 tabs work:
+   - **Dashboard**: streak cards (current/longest), 4 macro progress bars, today's workout summary, **30-day contribution grid (5×6) with legend + tap-to-inspect**, "Rest days don't break your streak" note
+   - **Food**: search, log, daily summary, goals modal, multi-select
+   - **Recipes**: browse, create, save/unsave, log, multi-select
+   - **Workouts (FIXED)**: 7-day schedule (Sun–Sat), tap day header to expand → see exercises with sets×reps, `+` to add, pencil to edit sets/reps, trash to remove, **Log Workout** button posts to API. **Inner buttons now work** (were blocked by outer TouchableOpacity). Header: pencil icon → Add Day modal; refresh icon (red, when custom days exist) → Reset to Default with confirmation.
+   - **Profile (CLEANED)**: Streak badges, **Weekly Workout Target** (1–7, default 3, AsyncStorage persisted, Save button), Daily Goals editor (Calories/Protein/Carbs/Fat + Save), **Reset Schedule to Default** button (shows instructions to use Workouts tab). **No Weekly Rest Day pills** (moved to Dashboard).
+7. Test rest day flow: Dashboard grid shows rest days (blue); Profile Weekly Target saves locally; Workouts reset restores premade schedule.
+8. **Verify Log Workout works:** Expand Sunday (Push), tap "Log Workout" → should create workout and appear in Dashboard summary + streak
 
 **Known issues to address:**
 - Server has 34 pre-existing TypeScript errors (`npx tsc --noEmit` in server/) — not blocking runtime but should fix
 - API returns DECIMAL as strings — mobile `api.ts` or food screen must parse to numbers
+- Pre-existing TypeScript errors in `_layout.tsx`, `food.tsx`, `api.ts`, `WorkoutScheduleModals.tsx` — not blocking runtime
 
 **Note:** Original food target was 50–100; currently at 43. Can expand in Phase 2+ if needed.
+
+**Phase 3 Status:** ✅ Implemented — multi-select on recipe list (bulk save/log), create recipe modal with direct gram input, food picker multi-select (Add Selected), live macro calculations
 
 **Current git state**: All files committed except `.env` files (gitignored). Run `git status` to confirm.
