@@ -23,6 +23,7 @@ interface ExercisePickerModalProps {
   onClose: () => void;
   exercises: Exercise[];
   onSelect: (exercise: Exercise) => void;
+  onExerciseCreated?: (exercise: Exercise) => void;
   title?: string;
   showLightActivitiesOnly?: boolean;
   onFallback?: () => void;
@@ -60,6 +61,7 @@ export function ExercisePickerModal({
   onClose,
   exercises,
   onSelect,
+  onExerciseCreated,
   title = 'Add Exercise',
   showLightActivitiesOnly = false,
   onFallback,
@@ -130,6 +132,7 @@ export function ExercisePickerModal({
       setCustomMuscleGroup('');
       setCustomEquipment('');
       onSelect(newExercise);
+      onExerciseCreated?.(newExercise);
       onClose();
     } catch (e) {
       console.error('Failed to create exercise:', e);
