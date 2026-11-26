@@ -29,26 +29,34 @@ const createExerciseBody = z.object({
  * GET /api/exercises
  * List exercises with optional muscle group filter
  */
-router.get('/', validate({ query: listExercisesQuery }), async (req, res) => {
-  const { muscle_group, limit, offset } = req.query as {
-    muscle_group?: string;
-    limit: number;
-    offset: number;
-  };
+router.get('/', validate({ query: listExercisesQuery }), async (req, res, next) => {
+  try {
+    const { muscle_group, limit, offset } = req.query as {
+      muscle_group?: string;
+      limit: number;
+      offset: number;
+    };
 
-  let sql = 'SELECT * FROM `exercises` WHERE 1=1';
-  const params: unknown[] = [];
+    // Clamp limit/offset to safe integers for direct SQL interpolation
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 50)));
+    const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
 
-  if (muscle_group) {
-    sql += ' AND `muscle_group` = ?';
-    params.push(muscle_group);
+    let sql = 'SELECT * FROM `exercises` WHERE 1=1';
+    const params: unknown[] = [];
+
+    if (muscle_group) {
+      sql += ' AND `muscle_group` = ?';
+      params.push(muscle_group);
+    }
+
+    // Interpolate validated integers directly (MySQL doesn't support ? for LIMIT/OFFSET)
+    sql += ` ORDER BY \`muscle_group\`, \`name\` LIMIT ${safeLimit} OFFSET ${safeOffset}`;
+
+    const exercises = await query(sql, params);
+    res.json(exercises);
+  } catch (err) {
+    next(err);
   }
-
-  sql += ' ORDER BY `muscle_group`, `name` LIMIT ? OFFSET ?';
-  params.push(limit, offset);
-
-  const exercises = await query(sql, params);
-  res.json(exercises);
 });
 
 /**

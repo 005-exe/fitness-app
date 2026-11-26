@@ -282,8 +282,8 @@ export default function DashboardScreen() {
 
               // Use design tokens from .impeccable.md
               let iconName = 'ellipse-outline';
-              let iconColor = '#CBD5E1'; // quieter unlogged: slate-300
-              let badgeBg = '#F8FAFC';   // quieter unlogged: slate-50
+              let iconColor = '#64748B';  // noneActivity icon (slate-500)
+              let badgeBg = '#E2E8F0';    // noneActivity token (trackEmpty/slate-200)
               let badgeBorder = '#E2E8F0';
 
               if (status === 'workout') {
@@ -825,11 +825,11 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     lineHeight: 42,
   },
-  // BEST STREAK label - consolidated to label token
+  // BEST STREAK label - consolidated to label token (13px, 600, uppercase, 0.5 letterSpacing)
   streakBestLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#475569',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -870,9 +870,9 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     lineHeight: 30,
   },
-  // CURRENT STREAK label - consolidated to label token
+  // CURRENT STREAK label - consolidated to label token (13px, 600, uppercase, 0.5 letterSpacing)
   streakCurrentLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: '#475569',
     textTransform: 'uppercase',
@@ -976,14 +976,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  // Macro labels (Protein, Carbs, Fat) - consolidated to label token
+  // Macro labels (Protein, Carbs, Fat) - consolidated to label token (13px, 600, uppercase, 0.5 letterSpacing)
   macroLabel: {
-    fontSize: 10,
-    fontWeight: '500',
+    fontSize: 13,
+    fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 6,
-    color: '#64748B',
+    color: '#475569',
   },
   macroProgressTrack: {
     width: '100%',
@@ -1239,11 +1239,11 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 4,
   },
-  // Legend labels (Workout, Rest Day, No Activity) - consolidated to label token
+  // Legend labels (Workout, Rest Day, No Activity) - consolidated to label token (13px, 600, uppercase, 0.5 letterSpacing)
   legendText: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: '#64748B',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },

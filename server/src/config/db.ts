@@ -1,12 +1,37 @@
 /**
  * MySQL connection pool configuration.
  * Uses environment variables from .env
+ * Supports TLS/SSL for TiDB Cloud Serverless (DB_SSL=true, port 4000, or *.tidbcloud.com host)
+ * Omits SSL for local MySQL (DB_SSL=false or unset)
  */
 
 import mysql from 'mysql2/promise';
 import dotenv from 'dotenv';
 
 dotenv.config();
+
+// Detect if SSL/TLS should be enabled for TiDB Cloud Serverless
+const useSsl = process.env.DB_SSL === 'true'
+  || process.env.DB_PORT === '4000'
+  || (process.env.DB_HOST?.endsWith('.tidbcloud.com') ?? false);
+
+// SSL configuration for TiDB Cloud (TLSv1.2+, verify cert)
+const sslConfig = useSsl
+  ? { minVersion: 'TLSv1.2', rejectUnauthorized: true }
+  : undefined;
+
+// Local MySQL fallback (non-SSL) — uncomment and comment out the pool above to switch
+// const pool = mysql.createPool({
+//   host: 'localhost',
+//   port: 3306,
+//   user: 'root',
+//   password: 'your_local_password',
+//   database: 'fitness_app',
+//   waitForConnections: true,
+//   connectionLimit: 5,
+//   queueLimit: 0,
+//   dateStrings: true,
+// });
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
@@ -15,10 +40,12 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'fitness_app',
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: Number(process.env.DB_POOL_LIMIT) || 5,
   queueLimit: 0,
   // Return dates as strings (YYYY-MM-DD) not Date objects
   dateStrings: true,
+  // SSL/TLS for TiDB Cloud Serverless; undefined = no SSL (local MySQL)
+  ssl: sslConfig,
 });
 
 /** Test the database connection */

@@ -1003,8 +1003,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF', // surface token
     borderWidth: 1,
     borderColor: '#E2E8F0', // cardBorder token
-    borderRadius: 14,
+    borderRadius: 16, // card radius token
     padding: 12,
+    shadowColor: '#0F172A', // shadowColor token
+    shadowOffset: { width: 0, height: 2 }, // shadowOffset token
+    shadowOpacity: 0.05, // shadowOpacity token
+    shadowRadius: 8, // shadowRadius token
+    elevation: 2, // elevation token
   },
   exerciseInfo: {
     flex: 1,
