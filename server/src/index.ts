@@ -12,6 +12,7 @@ import { errorHandler } from './middleware/errorHandler';
 // Route imports
 import foodsRouter from './routes/foods';
 import foodLogsRouter from './routes/foodLogs';
+import goalsRouter from './routes/goals';
 import recipesRouter from './routes/recipes';
 import exercisesRouter from './routes/exercises';
 import workoutsRouter from './routes/workouts';
@@ -35,11 +36,11 @@ app.get('/api/health', (_req, res) => {
 // API Routes
 app.use('/api/foods', foodsRouter);
 app.use('/api/food-logs', foodLogsRouter);
+app.use('/api/goals', goalsRouter);
 app.use('/api/recipes', recipesRouter);
 app.use('/api/exercises', exercisesRouter);
 app.use('/api/workouts', workoutsRouter);
 app.use('/api/streaks', streaksRouter);
-app.use('/api/goals', foodLogsRouter); // Goals are in foodLogs router
 
 // 404 handler
 app.use((_req, res) => {

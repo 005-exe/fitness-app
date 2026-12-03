@@ -12,14 +12,36 @@ export interface Macros {
   fat: number;     // grams
 }
 
+const ZERO_MACROS: Macros = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+
+/** Safely coerce a value to a finite number, defaulting to 0 */
+function toNum(v: unknown): number {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Check if a Food object has valid macro fields */
+function hasValidMacros(food: Food | undefined | null): food is Food {
+  return (
+    food != null &&
+    Number.isFinite(food.calories_per_100g) &&
+    Number.isFinite(food.protein_per_100g) &&
+    Number.isFinite(food.carbs_per_100g) &&
+    Number.isFinite(food.fat_per_100g)
+  );
+}
+
 /** Calculate macros for a given food at a specific quantity (grams) */
 export function calculateMacros(food: Food, quantityGrams: number): Macros {
+  if (!hasValidMacros(food) || quantityGrams <= 0) {
+    return ZERO_MACROS;
+  }
   const factor = quantityGrams / 100;
   return {
-    calories: Math.round(food.calories_per_100g * factor),
-    protein: Math.round(food.protein_per_100g * factor * 10) / 10, // 1 decimal
-    carbs: Math.round(food.carbs_per_100g * factor * 10) / 10,
-    fat: Math.round(food.fat_per_100g * factor * 10) / 10,
+    calories: Math.round(toNum(food.calories_per_100g) * factor),
+    protein: Math.round(toNum(food.protein_per_100g) * factor * 10) / 10,
+    carbs: Math.round(toNum(food.carbs_per_100g) * factor * 10) / 10,
+    fat: Math.round(toNum(food.fat_per_100g) * factor * 10) / 10,
   };
 }
 
@@ -27,25 +49,29 @@ export function calculateMacros(food: Food, quantityGrams: number): Macros {
 export function sumMacros(...macrosList: Macros[]): Macros {
   return macrosList.reduce(
     (acc, m) => ({
-      calories: acc.calories + m.calories,
-      protein: acc.protein + m.protein,
-      carbs: acc.carbs + m.carbs,
-      fat: acc.fat + m.fat,
+      calories: acc.calories + toNum(m.calories),
+      protein: acc.protein + toNum(m.protein),
+      carbs: acc.carbs + toNum(m.carbs),
+      fat: acc.fat + toNum(m.fat),
     }),
     { calories: 0, protein: 0, carbs: 0, fat: 0 }
   );
 }
 
 /** Calculate macros for a recipe ingredient (with joined food data) */
-export function calculateIngredientMacros(ingredient: RecipeIngredient & { food: Food }): Macros {
-  return calculateMacros(ingredient.food, ingredient.quantity_grams);
+export function calculateIngredientMacros(ingredient: RecipeIngredient & { food?: Food }): Macros {
+  if (!hasValidMacros(ingredient.food)) {
+    return ZERO_MACROS;
+  }
+  return calculateMacros(ingredient.food, toNum(ingredient.quantity_grams));
 }
 
 /** Calculate total macros for a recipe (all ingredients) */
 export function calculateRecipeMacros(
-  ingredients: (RecipeIngredient & { food: Food })[]
+  ingredients: (RecipeIngredient & { food?: Food })[]
 ): Macros {
-  return sumMacros(...ingredients.map(calculateIngredientMacros));
+  const validIngredients = ingredients.filter((ing) => hasValidMacros(ing.food));
+  return sumMacros(...validIngredients.map(calculateIngredientMacros));
 }
 
 /** Calculate per-serving macros from total recipe macros */

@@ -1,20 +1,2038 @@
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useFocusEffect } from 'expo-router';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  Modal,
+  TouchableOpacity,
+  ScrollView,
+  ActivityIndicator,
+  Keyboard,
+  Alert,
+  RefreshControl,
+  Pressable,
+  TextInput,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { recipeApi, foodApi } from '../../src/services/api';
+import type { Recipe, RecipeIngredient, Food } from '../../src/types';
+import { today } from '../../src/utils/date';
+import { calculateRecipeMacros, calculatePerServingMacros, calculateMacros } from '../../src/utils/macros';
 
-/**
- * Recipes Screen
- * Browse seeded recipes, create custom recipes, save/unsave, log to daily intake
- */
 export default function RecipesScreen() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Recipes</Text>
-      <Text style={styles.subtitle}>Recipe browser & creator coming soon</Text>
+  // --- Data state ---
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // --- UI state ---
+  const [modalVisible, setModalVisible] = useState(false);
+  const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [logServings, setLogServings] = useState(0.5);
+
+  // --- Multi-select state ---
+  const [selectingRecipes, setSelectingRecipes] = useState(false);
+  const [selectedRecipeIds, setSelectedRecipeIds] = useState<Set<number>>(new Set());
+
+  // --- Create Recipe modal state ---
+  const [createModalVisible, setCreateModalVisible] = useState(false);
+  const [createName, setCreateName] = useState('');
+  const [createDescription, setCreateDescription] = useState('');
+  const [createInstructions, setCreateInstructions] = useState('');
+  const [createServings, setCreateServings] = useState(1);
+  const [createIngredients, setCreateIngredients] = useState<{ food_id: number; quantity_grams: number; food?: Food }[]>([]);
+  const [createFoodSearch, setCreateFoodSearch] = useState('');
+  const [createFoods, setCreateFoods] = useState<Food[]>([]);
+  const [createLoadingFoods, setCreateLoadingFoods] = useState(false);
+  // Create Recipe multi-select for food picker
+  const [createSelectingFoods, setCreateSelectingFoods] = useState(false);
+  const [createSelectedFoodIds, setCreateSelectedFoodIds] = useState<Set<number>>(new Set());
+
+  // --- Premade Recipes modal state ---
+  const [premadeModalVisible, setPremadeModalVisible] = useState(false);
+  const [premadeSelectedRecipe, setPremadeSelectedRecipe] = useState<Recipe | null>(null);
+  const [premadeLogServings, setPremadeLogServings] = useState(0.5);
+
+  const todayStr = today();
+
+  // Derived: saved vs premade recipes
+  const savedRecipes = useMemo(() => recipes.filter((r) => r.is_saved), [recipes]);
+  const premadeRecipes = useMemo(() => recipes.filter((r) => !r.is_saved), [recipes]);
+
+  // --- Data fetching ---
+  const fetchRecipes = useCallback(async () => {
+    try {
+      const data = await recipeApi.list();
+      setRecipes(data);
+    } catch (e) {
+      console.error('Failed to load recipes:', e);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchRecipes();
+  }, [fetchRecipes]);
+
+  // Clear multi-select when leaving the screen (switching tabs)
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        setSelectingRecipes(false);
+        setSelectedRecipeIds(new Set());
+      };
+    }, [])
+  );
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    fetchRecipes();
+  };
+
+  const handleSaveRecipe = async (recipeId: number) => {
+    try {
+      await recipeApi.save(recipeId);
+      setRecipes((prev) =>
+        prev.map((r) => (r.id === recipeId ? { ...r, is_saved: true } : r))
+      );
+      if (selectedRecipe?.id === recipeId) {
+        setSelectedRecipe((prev) => (prev ? { ...prev, is_saved: true } : null));
+      }
+    } catch (e) {
+      console.error('Failed to save recipe:', e);
+      alert('Failed to save recipe. Please try again.');
+    }
+  };
+
+  const handleUnsaveRecipe = async (recipeId: number) => {
+    try {
+      await recipeApi.unsave(recipeId);
+      setRecipes((prev) =>
+        prev.map((r) => (r.id === recipeId ? { ...r, is_saved: false } : r))
+      );
+      if (selectedRecipe?.id === recipeId) {
+        setSelectedRecipe((prev) => (prev ? { ...prev, is_saved: false } : null));
+      }
+    } catch (e) {
+      console.error('Failed to unsave recipe:', e);
+      alert('Failed to unsave recipe. Please try again.');
+    }
+  };
+
+  const handleLogRecipe = async () => {
+    if (!selectedRecipe) return;
+    Keyboard.dismiss();
+    try {
+      await recipeApi.log(selectedRecipe.id, {
+        servings: logServings,
+        date: todayStr,
+        meal_type: 'breakfast',
+      });
+      setModalVisible(false);
+      setLogServings(0.5);
+      alert(
+        `Meal logged: ${selectedRecipe.name} (${logServings} serving${
+          logServings > 1 ? 's' : ''
+        })`
+      );
+    } catch (e) {
+      console.error('Failed to log recipe:', e);
+      const msg = e instanceof Error ? e.message : 'Failed to log recipe. Please try again.';
+      alert(msg);
+    }
+  };
+
+  const openModal = (recipe: Recipe) => {
+    setSelectedRecipe(recipe);
+    setLogServings(recipe.servings < 1 ? 0.5 : 1);
+    setModalVisible(true);
+  };
+
+  // --- Multi-select handlers for recipe list ---
+  const handleRecipeLongPress = (recipe: Recipe) => {
+    if (selectingRecipes) return; // Already in selection mode
+    // Ensure mutual exclusivity: exit create recipe food selection mode
+    if (createSelectingFoods) {
+      setCreateSelectingFoods(false);
+      setCreateSelectedFoodIds(new Set());
+    }
+    setSelectingRecipes(true);
+    setSelectedRecipeIds(new Set([recipe.id]));
+  };
+
+  const toggleRecipeSelection = (recipeId: number) => {
+    setSelectedRecipeIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(recipeId)) {
+        next.delete(recipeId);
+      } else {
+        next.add(recipeId);
+      }
+      return next;
+    });
+  };
+
+  const handleSaveSelected = async () => {
+    if (selectedRecipeIds.size === 0) return;
+    try {
+      for (const id of selectedRecipeIds) {
+        await recipeApi.save(id);
+      }
+      setRecipes((prev) =>
+        prev.map((r) => (selectedRecipeIds.has(r.id) ? { ...r, is_saved: true } : r))
+      );
+      setSelectingRecipes(false);
+      setSelectedRecipeIds(new Set());
+    } catch (e) {
+      console.error('Failed to save recipes:', e);
+      alert('Failed to save some recipes. Please try again.');
+    }
+  };
+
+  const handleLogSelected = async () => {
+    if (selectedRecipeIds.size === 0) return;
+    try {
+      for (const id of selectedRecipeIds) {
+        await recipeApi.log(id, {
+          servings: 1,
+          date: todayStr,
+          meal_type: 'breakfast',
+        });
+      }
+      setSelectingRecipes(false);
+      setSelectedRecipeIds(new Set());
+      alert(`Meal logged: ${selectedRecipeIds.size} recipe${selectedRecipeIds.size > 1 ? 's' : ''}`);
+    } catch (e) {
+      console.error('Failed to log recipes:', e);
+      alert('Failed to log some recipes. Please try again.');
+    }
+  };
+
+  const handleCancelSelection = () => {
+    setSelectingRecipes(false);
+    setSelectedRecipeIds(new Set());
+  };
+
+  // --- Create Recipe modal handlers ---
+  const searchFoods = useCallback(async (query: string) => {
+    if (!query.trim()) {
+      setCreateFoods([]);
+      return;
+    }
+    setCreateLoadingFoods(true);
+    try {
+      const data = await foodApi.list({ search: query });
+      setCreateFoods(data);
+    } catch (e) {
+      console.error('Failed to search foods:', e);
+    } finally {
+      setCreateLoadingFoods(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      searchFoods(createFoodSearch);
+    }, 300);
+    return () => clearTimeout(timeout);
+  }, [createFoodSearch, searchFoods]);
+
+  const handleCreateFoodSelect = (foodId: number) => {
+    setCreateSelectedFoodIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(foodId)) {
+        next.delete(foodId);
+      } else {
+        next.add(foodId);
+      }
+      return next;
+    });
+  };
+
+  const handleAddSelectedFoods = () => {
+    if (createSelectedFoodIds.size === 0) return;
+    const newIngredients = Array.from(createSelectedFoodIds).map((foodId) => {
+      const food = createFoods.find((f) => f.id === foodId);
+      return { food_id: foodId, quantity_grams: 100, food };
+    });
+    setCreateIngredients((prev) => [...prev, ...newIngredients]);
+    setCreateSelectedFoodIds(new Set());
+    setCreateFoodSearch('');
+    setCreateFoods([]);
+    setCreateSelectingFoods(false);
+  };
+
+  const handleUpdateIngredientQuantity = (index: number, quantity: number) => {
+    setCreateIngredients((prev) =>
+      prev.map((ing, i) =>
+        i === index ? { ...ing, quantity_grams: Math.max(1, Math.round(quantity)) } : ing
+      )
+    );
+  };
+
+  const handleDeleteIngredient = (index: number) => {
+    setCreateIngredients((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleCreateRecipe = async () => {
+    if (!createName.trim()) {
+      alert('Please enter a recipe name');
+      return;
+    }
+    if (createIngredients.length === 0) {
+      alert('Please add at least one ingredient');
+      return;
+    }
+
+    Keyboard.dismiss();
+    try {
+      const createData = {
+        name: createName.trim(),
+        description: createDescription.trim(),
+        instructions: createInstructions.trim() || 'No instructions',
+        servings: createServings,
+        ingredients: createIngredients.map((ing) => ({
+          food_id: ing.food_id,
+          quantity_grams: ing.quantity_grams,
+        })),
+      } as Parameters<typeof recipeApi.create>[0];
+      await recipeApi.create(createData);
+      // Reset form
+      setCreateName('');
+      setCreateDescription('');
+      setCreateInstructions('');
+      setCreateServings(1);
+      setCreateIngredients([]);
+      setCreateFoodSearch('');
+      setCreateFoods([]);
+      setCreateSelectedFoodIds(new Set());
+      setCreateSelectingFoods(false);
+      setCreateModalVisible(false);
+      fetchRecipes();
+      alert('Recipe created!');
+    } catch (e) {
+      console.error('Failed to create recipe:', e);
+      const msg = e instanceof Error ? e.message : 'Failed to create recipe. Please try again.';
+      alert(msg);
+    }
+  };
+
+  // --- Live macro calculations for Create Recipe modal ---
+  const createTotalMacros = useMemo(() => {
+    return calculateRecipeMacros(
+      createIngredients.map((ing) => {
+        const food = ing.food;
+        return {
+          food_id: ing.food_id,
+          quantity_grams: ing.quantity_grams,
+          calories: food?.calories_per_100g,
+          protein: food?.protein_per_100g,
+          carbs: food?.carbs_per_100g,
+          fat: food?.fat_per_100g,
+          id: 0,
+          recipe_id: 0,
+        } as RecipeIngredient & { food: Food };
+      })
+    );
+  }, [createIngredients]);
+
+  const createPerServingMacros = useMemo(() => {
+    return calculatePerServingMacros(createTotalMacros, createServings);
+  }, [createTotalMacros, createServings]);
+
+  const formatMacro = (value?: number, unit = 'g') => {
+    if (value === undefined) return '—';
+    return `${value.toFixed(1)} ${unit}`;
+  };
+
+  // --- Render helpers ---
+  const renderLoadingSkeleton = () => (
+    <View style={styles.skeletonContainer}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={styles.skeletonCard} />
+      ))}
     </View>
+  );
+
+  const renderRecipeCard = ({ item }: { item: Recipe }) => {
+    const isSelected = selectedRecipeIds.has(item.id);
+
+    if (selectingRecipes) {
+      return (
+        <Pressable
+          style={[
+            styles.recipeCard,
+            styles.recipeCardSelecting,
+            isSelected && styles.recipeCardSelected,
+            item.is_saved && styles.recipeCardSaved,
+          ]}
+          onPress={() => toggleRecipeSelection(item.id)}
+          onLongPress={() => handleRecipeLongPress(item)}
+        >
+          <View style={styles.recipeCardSelectCheckbox}>
+            <Ionicons
+              name={isSelected ? 'checkbox' : 'checkbox-outline'}
+              size={24}
+              color={isSelected ? '#007AFF' : '#8E8E93'}
+            />
+          </View>
+          <View style={styles.recipeCardContent}>
+            <View style={styles.recipeCardHeader}>
+              <View style={styles.recipeCardTitleRow}>
+                <Text style={styles.recipeName}>{item.name}</Text>
+                {item.is_saved && (
+                  <Ionicons name="bookmark" size={20} color="#007AFF" style={styles.bookmarkIcon} />
+                )}
+              </View>
+              <Text style={styles.recipeServings}>
+                {item.servings} serving{item.servings > 1 ? 's' : ''}
+              </Text>
+            </View>
+
+            {/* Per-serving macros (primary) */}
+            <View style={styles.macroRow}>
+              <View style={styles.macroItem}>
+                <Text style={styles.macroValue}>
+                  {Math.round(item.calories_per_serving || 0)}
+                </Text>
+                <Text style={styles.macroLabel}>kcal</Text>
+              </View>
+              <View style={styles.macroItem}>
+                <Text style={styles.macroValue}>
+                  {formatMacro(item.protein_per_serving, 'P')}
+                </Text>
+              </View>
+              <View style={styles.macroItem}>
+                <Text style={styles.macroValue}>
+                  {formatMacro(item.carbs_per_serving, 'C')}
+                </Text>
+              </View>
+              <View style={styles.macroItem}>
+                <Text style={styles.macroValue}>
+                  {formatMacro(item.fat_per_serving, 'F')}
+                </Text>
+              </View>
+            </View>
+
+            {/* Total macros (secondary, smaller) */}
+            <View style={styles.totalMacroRow}>
+              <Text style={styles.totalMacroLabel}>Total:</Text>
+              <Text style={styles.totalMacroValue}>
+                {Math.round(item.total_calories || 0)} kcal ·{' '}
+                {formatMacro(item.total_protein)} ·{' '}
+                {formatMacro(item.total_carbs)} ·{' '}
+                {formatMacro(item.total_fat)}
+              </Text>
+            </View>
+          </View>
+        </Pressable>
+      );
+    }
+
+    return (
+      <TouchableOpacity
+        style={[
+          styles.recipeCard,
+          item.is_saved && styles.recipeCardSaved,
+        ]}
+        onPress={() => openModal(item)}
+        onLongPress={() => handleRecipeLongPress(item)}
+        activeOpacity={0.8}
+      >
+        <View style={styles.recipeCardHeader}>
+          <View style={styles.recipeCardTitleRow}>
+            <Text style={styles.recipeName}>{item.name}</Text>
+            {item.is_saved && (
+              <Ionicons name="bookmark" size={20} color="#007AFF" style={styles.bookmarkIcon} />
+            )}
+          </View>
+          <Text style={styles.recipeServings}>
+            {item.servings} serving{item.servings > 1 ? 's' : ''}
+          </Text>
+        </View>
+
+        {/* Per-serving macros (primary) */}
+        <View style={styles.macroRow}>
+          <View style={styles.macroItem}>
+            <Text style={styles.macroValue}>
+              {Math.round(item.calories_per_serving || 0)}
+            </Text>
+            <Text style={styles.macroLabel}>kcal</Text>
+          </View>
+          <View style={styles.macroItem}>
+            <Text style={styles.macroValue}>
+              {formatMacro(item.protein_per_serving, 'P')}
+            </Text>
+          </View>
+          <View style={styles.macroItem}>
+            <Text style={styles.macroValue}>
+              {formatMacro(item.carbs_per_serving, 'C')}
+            </Text>
+          </View>
+          <View style={styles.macroItem}>
+            <Text style={styles.macroValue}>
+              {formatMacro(item.fat_per_serving, 'F')}
+            </Text>
+          </View>
+        </View>
+
+        {/* Total macros (secondary, smaller) */}
+        <View style={styles.totalMacroRow}>
+          <Text style={styles.totalMacroLabel}>Total:</Text>
+          <Text style={styles.totalMacroValue}>
+            {Math.round(item.total_calories || 0)} kcal ·{' '}
+            {formatMacro(item.total_protein)} ·{' '}
+            {formatMacro(item.total_carbs)} ·{' '}
+            {formatMacro(item.total_fat)}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  const renderModal = () => {
+    if (!selectedRecipe) return null;
+
+    const ing = selectedRecipe.ingredients || [];
+
+    return (
+      <Modal
+        visible={modalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <TouchableOpacity
+          onPress={() => setModalVisible(false)}
+          style={styles.modalOverlay}
+        />
+        <View style={styles.modalContainer}>
+          <View style={styles.modalContentWrapper}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{selectedRecipe.name}</Text>
+              <TouchableOpacity onPress={() => setModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#8E8E93" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.modalContent}
+              contentContainerStyle={styles.modalContentInner}
+            >
+              {/* Description */}
+              {selectedRecipe.description && (
+                <View style={styles.modalSection}>
+                  <Text style={styles.modalLabel}>Description</Text>
+                  <Text style={styles.modalDescription}>{selectedRecipe.description}</Text>
+                </View>
+              )}
+
+              {/* Ingredients */}
+              <View style={styles.modalSection}>
+                <Text style={styles.modalLabel}>Ingredients ({ing.length})</Text>
+                {ing.map((ingredient, index) => (
+                  <View key={index} style={styles.ingredientRow}>
+                    <View style={styles.ingredientInfo}>
+                      <Text style={styles.ingredientName}>
+                        {ingredient.food?.name || `Food #${ingredient.food_id}`}
+                      </Text>
+                      <Text style={styles.ingredientQuantity}>{ingredient.quantity_grams}g</Text>
+                    </View>
+                    {ingredient.calories !== undefined && (
+                      <View style={styles.ingredientMacros}>
+                        <Text style={styles.ingredientMacroItem}>
+                          <Text style={styles.ingredientMacroValue}>
+                            {Math.round(ingredient.calories)}
+                          </Text>
+                          <Text style={styles.ingredientMacroUnit}> kcal</Text>
+                        </Text>
+                        <Text style={styles.ingredientMacroItem}>
+                          <Text style={styles.ingredientMacroValue}>
+                            {formatMacro(ingredient.protein, 'P')}
+                          </Text>
+                        </Text>
+                        <Text style={styles.ingredientMacroItem}>
+                          <Text style={styles.ingredientMacroValue}>
+                            {formatMacro(ingredient.carbs, 'C')}
+                          </Text>
+                        </Text>
+                        <Text style={styles.ingredientMacroItem}>
+                          <Text style={styles.ingredientMacroValue}>
+                            {formatMacro(ingredient.fat, 'F')}
+                          </Text>
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                ))}
+              </View>
+
+              {/* Instructions */}
+              <View style={styles.modalSection}>
+                <Text style={styles.modalLabel}>Instructions</Text>
+                <Text style={styles.modalDescription}>{selectedRecipe.instructions}</Text>
+              </View>
+
+              {/* Per-serving macros */}
+              <View style={styles.modalSection}>
+                <Text style={styles.modalLabel}>
+                  Per Serving ({selectedRecipe.servings} serving{selectedRecipe.servings > 1 ? 's' : ''})
+                </Text>
+                <View style={styles.previewMacros}>
+                  <Text style={styles.previewMacro}>
+                    <Text style={styles.previewMacroValue}>
+                      {Math.round(selectedRecipe.calories_per_serving || 0)}
+                    </Text>
+                    <Text style={styles.previewMacroUnit}> kcal</Text>
+                  </Text>
+                  <Text style={styles.previewMacro}>
+                    <Text style={styles.previewMacroValue}>
+                      {formatMacro(selectedRecipe.protein_per_serving, 'g P')}
+                    </Text>
+                  </Text>
+                  <Text style={styles.previewMacro}>
+                    <Text style={styles.previewMacroValue}>
+                      {formatMacro(selectedRecipe.carbs_per_serving, 'g C')}
+                    </Text>
+                  </Text>
+                  <Text style={styles.previewMacro}>
+                    <Text style={styles.previewMacroValue}>
+                      {formatMacro(selectedRecipe.fat_per_serving, 'g F')}
+                    </Text>
+                  </Text>
+                </View>
+              </View>
+
+              {/* Servings eaten selector + live preview */}
+              <View style={styles.modalSection}>
+                <Text style={styles.modalLabel}>Servings Eaten</Text>
+                <View style={styles.servingPills}>
+                  {[
+                    { value: 0.5, label: 'Half' },
+                    ...Array.from({ length: Math.floor(selectedRecipe.servings) }, (_, i) => ({
+                      value: i + 1,
+                      label: String(i + 1),
+                    })),
+                  ].map((option) => (
+                    <Pressable
+                      key={String(option.value)}
+                      style={[
+                        styles.servingPill,
+                        logServings === option.value && styles.servingPillActive,
+                      ]}
+                      onPress={() => setLogServings(option.value)}
+                    >
+                      <Text
+                        style={[
+                          styles.servingPillText,
+                          logServings === option.value && styles.servingPillTextActive,
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                {/* Live preview for selected servings */}
+                <View style={styles.livePreview}>
+                  <Text style={styles.livePreviewLabel}>
+                    Preview for {logServings === 0.5 ? 'Half serving' : `${logServings} serving${logServings > 1 ? 's' : ''}`}:
+                  </Text>
+                  <View style={styles.previewMacros}>
+                    <Text style={styles.previewMacro}>
+                      <Text style={styles.previewMacroValue}>
+                        {Math.round((selectedRecipe.calories_per_serving || 0) * logServings)}
+                      </Text>
+                      <Text style={styles.previewMacroUnit}> kcal</Text>
+                    </Text>
+                    <Text style={styles.previewMacro}>
+                      <Text style={styles.previewMacroValue}>
+                        {formatMacro((selectedRecipe.protein_per_serving || 0) * logServings, 'g P')}
+                      </Text>
+                    </Text>
+                    <Text style={styles.previewMacro}>
+                      <Text style={styles.previewMacroValue}>
+                        {formatMacro((selectedRecipe.carbs_per_serving || 0) * logServings, 'g C')}
+                      </Text>
+                    </Text>
+                    <Text style={styles.previewMacro}>
+                      <Text style={styles.previewMacroValue}>
+                        {formatMacro((selectedRecipe.fat_per_serving || 0) * logServings, 'g F')}
+                      </Text>
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Total Recipe Macros */}
+              <View style={styles.modalSection}>
+                <Text style={styles.modalLabel}>Total Recipe</Text>
+                <View style={styles.previewMacros}>
+                  <Text style={styles.previewMacro}>
+                    <Text style={styles.previewMacroValue}>
+                      {Math.round(selectedRecipe.total_calories || 0)}
+                    </Text>
+                    <Text style={styles.previewMacroUnit}> kcal</Text>
+                  </Text>
+                  <Text style={styles.previewMacro}>
+                    <Text style={styles.previewMacroValue}>
+                      {formatMacro(selectedRecipe.total_protein, 'g P')}
+                    </Text>
+                  </Text>
+                  <Text style={styles.previewMacro}>
+                    <Text style={styles.previewMacroValue}>
+                      {formatMacro(selectedRecipe.total_carbs, 'g C')}
+                    </Text>
+                  </Text>
+                  <Text style={styles.previewMacro}>
+                    <Text style={styles.previewMacroValue}>
+                      {formatMacro(selectedRecipe.total_fat, 'g F')}
+                    </Text>
+                  </Text>
+                </View>
+              </View>
+            </ScrollView>
+
+            {/* Docked footer */}
+            <View style={styles.modalFooter}>
+              <View style={styles.modalFooterDivider} />
+              <View style={styles.modalFooterContent}>
+                <TouchableOpacity
+                  style={[
+                    styles.footerActionButton,
+                    selectedRecipe.is_saved
+                      ? styles.footerActionButtonSaved
+                      : styles.footerActionButtonPrimary,
+                  ]}
+                  onPress={() =>
+                    selectedRecipe.is_saved
+                      ? handleUnsaveRecipe(selectedRecipe.id)
+                      : handleSaveRecipe(selectedRecipe.id)
+                  }
+                >
+                  <Ionicons
+                    name={selectedRecipe.is_saved ? 'bookmark' : 'bookmark-outline'}
+                    size={22}
+                    color={selectedRecipe.is_saved ? '#FFF' : '#007AFF'}
+                  />
+                  <Text
+                    style={[
+                      styles.footerActionButtonText,
+                      selectedRecipe.is_saved
+                        ? styles.footerActionButtonTextSaved
+                        : styles.footerActionButtonTextPrimary,
+                    ]}
+                  >
+                    {selectedRecipe.is_saved ? 'Unsave' : 'Save Recipe'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.footerLogButton} onPress={handleLogRecipe}>
+                  <Text style={styles.footerLogButtonText}>
+                    Log Recipe ({logServings === 0.5 ? 'Half' : logServings} serving{logServings > 1 ? 's' : ''})
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
+  // --- Create Recipe Modal ---
+  const renderCreateModal = () => {
+    return (
+      <Modal
+        visible={createModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => {
+          setCreateModalVisible(false);
+          setCreateSelectingFoods(false);
+          setCreateSelectedFoodIds(new Set());
+        }}
+      >
+        <TouchableOpacity
+          onPress={() => {
+            setCreateModalVisible(false);
+            setCreateSelectingFoods(false);
+            setCreateSelectedFoodIds(new Set());
+          }}
+          style={styles.modalOverlay}
+        />
+        <View style={styles.modalContainer}>
+          <View style={styles.modalContentWrapper}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Create Recipe</Text>
+              <TouchableOpacity onPress={() => {
+                  setCreateModalVisible(false);
+                  // Clean up food selection state on close
+                  setCreateSelectingFoods(false);
+                  setCreateSelectedFoodIds(new Set());
+                }}>
+                <Ionicons name="close" size={24} color="#8E8E93" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.modalContent}
+              contentContainerStyle={styles.modalContentInner}
+              keyboardShouldPersistTaps="handled"
+            >
+              {/* Recipe Name */}
+              <View style={styles.createField}>
+                <Text style={styles.createLabel}>Recipe Name *</Text>
+                <TextInput
+                  style={styles.createInput}
+                  value={createName}
+                  onChangeText={setCreateName}
+                  placeholder="e.g., Chicken Stir Fry"
+                  autoCapitalize="words"
+                />
+              </View>
+
+              {/* Description */}
+              <View style={styles.createField}>
+                <Text style={styles.createLabel}>Description</Text>
+                <TextInput
+                  style={styles.createInput}
+                  value={createDescription}
+                  onChangeText={setCreateDescription}
+                  placeholder="Optional description"
+                  autoCapitalize="sentences"
+                />
+              </View>
+
+              {/* Instructions */}
+              <View style={styles.createField}>
+                <Text style={styles.createLabel}>Instructions</Text>
+                <TextInput
+                  style={[styles.createInput, styles.createInputMultiline]}
+                  value={createInstructions}
+                  onChangeText={setCreateInstructions}
+                  placeholder="Optional instructions (defaults to 'No instructions')"
+                  autoCapitalize="sentences"
+                  multiline
+                  numberOfLines={4}
+                />
+              </View>
+
+              {/* Total Servings */}
+              <View style={styles.createField}>
+                <Text style={styles.createLabel}>Total Servings *</Text>
+                <View style={styles.stepper}>
+                  <TouchableOpacity
+                    style={styles.stepperButton}
+                    onPress={() => setCreateServings((prev) => Math.max(1, prev - 1))}
+                    disabled={createServings <= 1}
+                  >
+                    <Ionicons name="remove" size={24} color={createServings <= 1 ? '#C7C7CC' : '#007AFF'} />
+                  </TouchableOpacity>
+                  <Text style={styles.stepperValue}>{createServings}</Text>
+                  <TouchableOpacity
+                    style={styles.stepperButton}
+                    onPress={() => setCreateServings((prev) => prev + 1)}
+                  >
+                    <Ionicons name="add" size={24} color="#007AFF" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Add Ingredients Section */}
+              <View style={styles.createSection}>
+                <View style={styles.createSectionHeader}>
+                  <Text style={styles.createSectionTitle}>Ingredients</Text>
+                  {createIngredients.length > 0 && (
+                    <Text style={styles.createSectionCount}>{createIngredients.length} added</Text>
+                  )}
+                </View>
+
+                {/* Food Search */}
+                <View style={styles.foodSearchContainer}>
+                  <TextInput
+                    style={styles.foodSearchInput}
+                    value={createFoodSearch}
+                    onChangeText={setCreateFoodSearch}
+                    placeholder="Search foods..."
+                    autoCapitalize="words"
+                  />
+                  {createLoadingFoods && (
+                    <ActivityIndicator size="small" color="#8E8E93" style={styles.foodSearchLoading} />
+                  )}
+                </View>
+
+                {/* Food Search Results */}
+                {createFoods.length > 0 && (
+                  <View style={styles.foodResults}>
+                    {createFoods.map((food) => {
+                      const isSelected = createSelectedFoodIds.has(food.id);
+                      return (
+                        <Pressable
+                          key={food.id}
+                          style={[
+                            styles.foodResultItem,
+                            isSelected && styles.foodResultItemSelected,
+                          ]}
+                          onPress={() => {
+                            handleCreateFoodSelect(food.id);
+                            // Ensure mutual exclusivity: exit recipe selection mode
+                            if (selectingRecipes) {
+                              setSelectingRecipes(false);
+                              setSelectedRecipeIds(new Set());
+                            }
+                            setCreateSelectingFoods(true);
+                          }}
+                          onLongPress={() => {
+                            handleCreateFoodSelect(food.id);
+                            // Ensure mutual exclusivity: exit recipe selection mode
+                            if (selectingRecipes) {
+                              setSelectingRecipes(false);
+                              setSelectedRecipeIds(new Set());
+                            }
+                            setCreateSelectingFoods(true);
+                          }}
+                        >
+                          <View style={styles.foodResultInfo}>
+                            <Text style={styles.foodResultName}>{food.name}</Text>
+                            <Text style={styles.foodResultMacros}>
+                              {Math.round(food.calories_per_100g)} kcal · P:{food.protein_per_100g.toFixed(1)}g C:{food.carbs_per_100g.toFixed(1)}g F:{food.fat_per_100g.toFixed(1)}g (per 100g)
+                            </Text>
+                          </View>
+                          {createSelectingFoods && (
+                            <Ionicons
+                              name={isSelected ? 'checkbox' : 'checkbox-outline'}
+                              size={24}
+                              color={isSelected ? '#007AFF' : '#8E8E93'}
+                              style={styles.foodResultCheckbox}
+                            />
+                          )}
+                        </Pressable>
+                      );
+                    })}
+                    {createSelectingFoods && createSelectedFoodIds.size > 0 && (
+                      <TouchableOpacity
+                        style={styles.addSelectedButton}
+                        onPress={handleAddSelectedFoods}
+                      >
+                        <Text style={styles.addSelectedButtonText}>
+                          Add {createSelectedFoodIds.size} Selected @ 100g each
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+
+                {/* Added Ingredients List */}
+                {createIngredients.length > 0 && (
+                  <View style={styles.addedIngredientsList}>
+                    <Text style={styles.addedIngredientsTitle}>Your Ingredients</Text>
+                    {createIngredients.map((ing, index) => {
+                      const food = ing.food;
+                      const macros = food
+                        ? calculateMacros(food, ing.quantity_grams)
+                        : { calories: 0, protein: 0, carbs: 0, fat: 0 };
+                      return (
+                        <View key={index} style={styles.ingredientCard}>
+                          {/* Row 1: Name + Delete */}
+                          <View style={styles.ingredientCardRow1}>
+                            <View style={styles.ingredientCardName}>
+                              <Text style={styles.ingredientCardFoodName}>
+                                {ing.food?.name || `Food #${ing.food_id}`}
+                              </Text>
+                            </View>
+                            <TouchableOpacity
+                              style={styles.ingredientCardDelete}
+                              onPress={() => handleDeleteIngredient(index)}
+                            >
+                              <Ionicons name="trash-outline" size={20} color="#FF3B30" />
+                            </TouchableOpacity>
+                          </View>
+
+                          {/* Row 2: Macros + Quantity Stepper with TextInput */}
+                          <View style={styles.ingredientCardRow2}>
+                            <View style={styles.ingredientCardMacros}>
+                              <Text style={styles.ingredientCardMacro}>
+                                {Math.round(macros.calories)} kcal
+                              </Text>
+                              <Text style={styles.ingredientCardMacro}>
+                                P:{macros.protein.toFixed(1)}g
+                              </Text>
+                              <Text style={styles.ingredientCardMacro}>
+                                C:{macros.carbs.toFixed(1)}g
+                              </Text>
+                              <Text style={styles.ingredientCardMacro}>
+                                F:{macros.fat.toFixed(1)}g
+                              </Text>
+                            </View>
+
+                            <View style={styles.ingredientCardQuantity}>
+                              <TouchableOpacity
+                                style={styles.ingredientQtyButton}
+                                onPress={() => handleUpdateIngredientQuantity(index, ing.quantity_grams - 10)}
+                                disabled={ing.quantity_grams <= 10}
+                              >
+                                <Ionicons name="remove" size={18} color={ing.quantity_grams <= 10 ? '#C7C7CC' : '#007AFF'} />
+                              </TouchableOpacity>
+                              <TextInput
+                                style={styles.ingredientQtyInput}
+                                value={String(ing.quantity_grams)}
+                                onChangeText={(text) => {
+                                  const val = parseInt(text, 10);
+                                  if (!isNaN(val) && val >= 1) {
+                                    handleUpdateIngredientQuantity(index, val);
+                                  }
+                                }}
+                                keyboardType="numeric"
+                                maxLength={4}
+                              />
+                              <TouchableOpacity
+                                style={styles.ingredientQtyButton}
+                                onPress={() => handleUpdateIngredientQuantity(index, ing.quantity_grams + 10)}
+                              >
+                                <Ionicons name="add" size={18} color="#007AFF" />
+                              </TouchableOpacity>
+                              <Text style={styles.ingredientQtyUnit}>g</Text>
+                            </View>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+
+                {/* Live Macro Preview */}
+                <View style={styles.createPreview}>
+                  <Text style={styles.createPreviewLabel}>Total Recipe</Text>
+                  <View style={styles.createPreviewMacros}>
+                    <Text style={styles.createPreviewMacro}>
+                      <Text style={styles.createPreviewValue}>
+                        {Math.round(createTotalMacros.calories || 0)}
+                      </Text>
+                      <Text style={styles.createPreviewUnit}> kcal</Text>
+                    </Text>
+                    <Text style={styles.createPreviewMacro}>
+                      <Text style={styles.createPreviewValue}>
+                        {formatMacro(createTotalMacros.protein, 'g P')}
+                      </Text>
+                    </Text>
+                    <Text style={styles.createPreviewMacro}>
+                      <Text style={styles.createPreviewValue}>
+                        {formatMacro(createTotalMacros.carbs, 'g C')}
+                      </Text>
+                    </Text>
+                    <Text style={styles.createPreviewMacro}>
+                      <Text style={styles.createPreviewValue}>
+                        {formatMacro(createTotalMacros.fat, 'g F')}
+                      </Text>
+                    </Text>
+                  </View>
+
+                  <Text style={styles.createPreviewLabel}>Per Serving ({createServings} serving{createServings > 1 ? 's' : ''})</Text>
+                  <View style={styles.createPreviewMacros}>
+                    <Text style={styles.createPreviewMacro}>
+                      <Text style={styles.createPreviewValue}>
+                        {Math.round(createPerServingMacros.calories || 0)}
+                      </Text>
+                      <Text style={styles.createPreviewUnit}> kcal</Text>
+                    </Text>
+                    <Text style={styles.createPreviewMacro}>
+                      <Text style={styles.createPreviewValue}>
+                        {formatMacro(createPerServingMacros.protein, 'g P')}
+                      </Text>
+                    </Text>
+                    <Text style={styles.createPreviewMacro}>
+                      <Text style={styles.createPreviewValue}>
+                        {formatMacro(createPerServingMacros.carbs, 'g C')}
+                      </Text>
+                    </Text>
+                    <Text style={styles.createPreviewMacro}>
+                      <Text style={styles.createPreviewValue}>
+                        {formatMacro(createPerServingMacros.fat, 'g F')}
+                      </Text>
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </ScrollView>
+
+            {/* Docked footer */}
+            <View style={styles.modalFooter}>
+              <View style={styles.modalFooterDivider} />
+              <View style={styles.modalFooterContent}>
+                <TouchableOpacity style={styles.footerActionButtonSecondary} onPress={() => setCreateModalVisible(false)}>
+                  <Text style={styles.footerActionButtonTextSecondary}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.footerLogButton} onPress={handleCreateRecipe}>
+                  <Text style={styles.footerLogButtonText}>Create Recipe</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
+  // --- Premade Recipes Modal ---
+  const renderPremadeModal = () => {
+    return (
+      <Modal
+        visible={premadeModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setPremadeModalVisible(false)}
+      >
+        <TouchableOpacity
+          onPress={() => setPremadeModalVisible(false)}
+          style={styles.modalOverlay}
+        />
+        <View style={styles.modalContainer}>
+          <View style={styles.modalContentWrapper}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Premade Recipes</Text>
+              <TouchableOpacity onPress={() => setPremadeModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#8E8E93" />
+              </TouchableOpacity>
+            </View>
+
+            <FlatList
+              data={premadeRecipes}
+              keyExtractor={(item) => String(item.id)}
+              renderItem={renderPremadeRecipeItem}
+              contentContainerStyle={styles.modalContentInner}
+              ListEmptyComponent={
+                <View style={styles.emptyState}>
+                  <Ionicons name="restaurant-outline" size={48} color="#8E8E93" />
+                  <Text style={styles.emptyText}>No premade recipes</Text>
+                  <Text style={styles.emptySubtext}>All recipes are saved</Text>
+                </View>
+              }
+            />
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
+  // --- Premade Recipe Item (for modal) ---
+  const renderPremadeRecipeItem = ({ item }: { item: Recipe }) => (
+    <TouchableOpacity
+      style={styles.premadeRecipeItem}
+      onPress={() => {
+        setPremadeSelectedRecipe(item);
+        setPremadeLogServings(item.servings < 1 ? 0.5 : 1);
+        setPremadeModalVisible(false);
+        setTimeout(() => setModalVisible(true), 300);
+      }}
+    >
+      <View style={styles.premadeRecipeContent}>
+        <View style={styles.premadeRecipeHeader}>
+          <Text style={styles.premadeRecipeName}>{item.name}</Text>
+          <Text style={styles.premadeRecipeServings}>
+            {item.servings} serving{item.servings > 1 ? 's' : ''}
+          </Text>
+        </View>
+        <Text style={styles.premadeRecipeDescription}>
+          {item.description || 'No description'}
+        </Text>
+        <View style={styles.premadeRecipeMacros}>
+          <View style={styles.premadeMacroItem}>
+            <Text style={styles.premadeMacroValue}>
+              {Math.round(item.calories_per_serving || 0)}
+            </Text>
+            <Text style={styles.premadeMacroLabel}>kcal/serving</Text>
+          </View>
+          <View style={styles.premadeMacroItem}>
+            <Text style={styles.premadeMacroValue}>
+              {formatMacro(item.protein_per_serving, 'P')}
+            </Text>
+          </View>
+          <View style={styles.premadeMacroItem}>
+            <Text style={styles.premadeMacroValue}>
+              {formatMacro(item.carbs_per_serving, 'C')}
+            </Text>
+          </View>
+          <View style={styles.premadeMacroItem}>
+            <Text style={styles.premadeMacroValue}>
+              {formatMacro(item.fat_per_serving, 'F')}
+            </Text>
+          </View>
+        </View>
+      </View>
+      <TouchableOpacity
+        style={styles.premadeSaveButton}
+        onPress={(e) => {
+          e.stopPropagation();
+          handleSaveRecipe(item.id);
+        }}
+      >
+        <Ionicons name="bookmark-outline" size={22} color="#007AFF" />
+      </TouchableOpacity>
+    </TouchableOpacity>
+  );
+
+  // --- Main render ---
+  return (
+    <SafeAreaView style={styles.container}>
+      {loading ? (
+        renderLoadingSkeleton()
+      ) : (
+        <>
+          {/* Multi-select action bar (shows at top when in selection mode) */}
+          {selectingRecipes && (
+            <View style={styles.actionBar}>
+              <Text style={styles.actionBarText}>
+                {selectedRecipeIds.size} selected
+              </Text>
+              <View style={styles.actionBarButtons}>
+                <TouchableOpacity style={styles.actionBarButton} onPress={handleSaveSelected}>
+                  <Text style={styles.actionBarButtonText} numberOfLines={1}>Save Selected</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionBarButton} onPress={handleLogSelected}>
+                  <Text style={styles.actionBarButtonTextPrimary} numberOfLines={1}>Log Selected</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionBarButton} onPress={handleCancelSelection}>
+                  <Text style={styles.actionBarButtonText} numberOfLines={1}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          <View style={styles.listHeader}>
+            <View style={styles.listHeaderRow}>
+              <Text style={styles.listHeaderTitle}>Recipes</Text>
+              <TouchableOpacity
+                style={styles.headerAddButton}
+                onPress={() => {
+                  // Ensure mutual exclusivity: exit recipe selection mode
+                  if (selectingRecipes) {
+                    setSelectingRecipes(false);
+                    setSelectedRecipeIds(new Set());
+                  }
+                  setCreateModalVisible(true);
+                }}
+              >
+                <Text style={styles.headerAddButtonText}>+ Custom</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Saved Recipes Section */}
+          <View style={styles.listContent}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Saved Recipes</Text>
+              <TouchableOpacity
+                style={styles.addCustomButton}
+                onPress={() => {
+                  if (selectingRecipes) {
+                    setSelectingRecipes(false);
+                    setSelectedRecipeIds(new Set());
+                  }
+                  setPremadeModalVisible(true);
+                }}
+              >
+                <Text style={styles.addCustomButtonText}>Premade Recipes</Text>
+              </TouchableOpacity>
+            </View>
+            {savedRecipes.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Ionicons name="bookmark-outline" size={48} color="#8E8E93" />
+                <Text style={styles.emptyText}>No saved recipes</Text>
+                <Text style={styles.emptySubtext}>Tap "Add a custom recipe" or browse premade recipes</Text>
+              </View>
+            ) : (
+              <FlatList
+                data={savedRecipes}
+                keyExtractor={(item) => String(item.id)}
+                renderItem={renderRecipeCard}
+                contentContainerStyle={styles.listContent}
+              />
+            )}
+          </View>
+
+          {renderModal()}
+          {renderCreateModal()}
+          {renderPremadeModal()}
+        </>
+      )}
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  title: { fontSize: 28, fontWeight: 'bold', marginBottom: 8 },
-  subtitle: { fontSize: 16, color: '#8E8E93' },
+  container: {
+    flex: 1,
+    backgroundColor: '#F2F2F7',
+    paddingTop: 16,
+  },
+  // Skeleton loading
+  skeletonContainer: {
+    flex: 1,
+    padding: 16,
+  },
+  skeletonCard: {
+    height: 160,
+    marginBottom: 12,
+    borderRadius: 12,
+    backgroundColor: '#E5E5EA',
+  },
+  // List
+  listHeader: {
+    padding: 16,
+  },
+  listHeaderTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  listContent: {
+    padding: 16,
+    paddingBottom: 100,
+  },
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    marginTop: 12,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#8E8E93',
+    marginTop: 4,
+  },
+  // Recipe card
+  recipeCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E5E5EA',
+  },
+  recipeCardSaved: {
+    borderColor: '#007AFF',
+    borderWidth: 2,
+  },
+  recipeCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  recipeCardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  recipeName: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    flex: 1,
+  },
+  bookmarkIcon: {
+    marginLeft: 4,
+  },
+  recipeServings: {
+    fontSize: 13,
+    color: '#8E8E93',
+    backgroundColor: '#F2F2F7',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  macroRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 8,
+  },
+  macroItem: {
+    alignItems: 'center',
+  },
+  macroValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  macroLabel: {
+    fontSize: 11,
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  totalMacroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E5E5EA',
+  },
+  totalMacroLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#8E8E93',
+  },
+  totalMacroValue: {
+    fontSize: 12,
+    color: '#8E8E93',
+    flex: 1,
+  },
+  // Modal
+  modalOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'transparent',
+    pointerEvents: 'box-none',
+  },
+  modalContentWrapper: {
+    backgroundColor: '#FFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingBottom: 32,
+    pointerEvents: 'auto',
+    maxHeight: '90%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1C1C1E',
+    flex: 1,
+  },
+  modalContent: {
+    maxHeight: 500,
+  },
+  modalContentInner: {
+    padding: 20,
+  },
+  modalSection: {
+    marginBottom: 24,
+  },
+  modalLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    marginBottom: 8,
+  },
+  modalDescription: {
+    fontSize: 15,
+    color: '#1C1C1E',
+    lineHeight: 22,
+  },
+  previewMacros: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 16,
+  },
+  previewMacro: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  previewMacroValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  previewMacroUnit: {
+    fontSize: 13,
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  ingredientRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+  },
+  ingredientInfo: {
+    flex: 1,
+    marginRight: 12,
+  },
+  ingredientName: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#1C1C1E',
+  },
+  ingredientQuantity: {
+    fontSize: 13,
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  ingredientMacros: {
+    flexDirection: 'row',
+    gap: 12,
+    flexWrap: 'wrap',
+  },
+  ingredientMacroItem: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  ingredientMacroValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  ingredientMacroUnit: {
+    fontSize: 11,
+    color: '#8E8E93',
+    marginTop: 1,
+  },
+  // Docked footer
+  modalFooter: {
+    backgroundColor: '#FFF',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E5E5EA',
+    paddingBottom: 32,
+  },
+  modalFooterDivider: {
+    height: 1,
+    backgroundColor: '#E5E5EA',
+  },
+  modalFooterContent: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 16,
+    gap: 12,
+  },
+  footerActionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  footerActionButtonPrimary: {
+    backgroundColor: '#FFF',
+    borderColor: '#007AFF',
+  },
+  footerActionButtonSaved: {
+    backgroundColor: '#007AFF',
+    borderColor: '#007AFF',
+  },
+  footerActionButtonTextPrimary: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  footerActionButtonTextSaved: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFF',
+  },
+  footerActionButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  footerLogButton: {
+    paddingVertical: 16,
+    backgroundColor: '#007AFF',
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  footerLogButtonText: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFF',
+  },
+  // Serving pills
+  servingPills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  servingPill: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#F2F2F7',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+  },
+  servingPillActive: {
+    backgroundColor: '#007AFF',
+    borderColor: '#007AFF',
+  },
+  servingPillText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  servingPillTextActive: {
+    color: '#FFF',
+  },
+  // Live preview
+  livePreview: {
+    backgroundColor: '#F0F7FF',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#D6E4F0',
+    marginTop: 12,
+  },
+  livePreviewLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#007AFF',
+    marginBottom: 10,
+  },
+  // Multi-select action bar
+  actionBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFF',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+  },
+  actionBarText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  actionBarButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  actionBarButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#F2F2F7',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBarButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  actionBarButtonTextPrimary: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  // List header with add button
+  listHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  headerAddButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: '#007AFF',
+    borderRadius: 8,
+  },
+  headerAddButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFF',
+  },
+  // Recipe card selecting state
+  recipeCardSelecting: {
+    backgroundColor: '#F8F8F8',
+  },
+  recipeCardSelected: {
+    borderColor: '#007AFF',
+    borderWidth: 2,
+    backgroundColor: '#F0F7FF',
+  },
+  recipeCardSelectCheckbox: {
+    padding: 8,
+  },
+  recipeCardContent: {
+    flex: 1,
+  },
+  // Create Recipe modal styles
+  createField: {
+    marginBottom: 20,
+  },
+  createLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    marginBottom: 8,
+  },
+  createInput: {
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    borderRadius: 10,
+    padding: 14,
+    fontSize: 16,
+    color: '#1C1C1E',
+  },
+  createInputMultiline: {
+    minHeight: 100,
+    textAlignVertical: 'top',
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  stepperButton: {
+    padding: 8,
+  },
+  stepperValue: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    minWidth: 40,
+    textAlign: 'center',
+  },
+  createSection: {
+    marginTop: 8,
+  },
+  createSectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  createSectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  createSectionCount: {
+    fontSize: 14,
+    color: '#8E8E93',
+  },
+  foodSearchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+  },
+  foodSearchInput: {
+    flex: 1,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: '#1C1C1E',
+  },
+  foodSearchLoading: {
+    marginLeft: 8,
+  },
+  foodResults: {
+    maxHeight: 300,
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    borderRadius: 10,
+    marginBottom: 16,
+  },
+  foodResultItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+  },
+  foodResultItemSelected: {
+    backgroundColor: '#F0F7FF',
+  },
+  foodResultInfo: {
+    flex: 1,
+    marginRight: 12,
+  },
+  foodResultName: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#1C1C1E',
+  },
+  foodResultMacros: {
+    fontSize: 12,
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  foodResultCheckbox: {
+    padding: 4,
+  },
+  addSelectedButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 14,
+    backgroundColor: '#F0F7FF',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E5E5EA',
+  },
+  addSelectedButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  addedIngredientsList: {
+    marginTop: 16,
+  },
+  addedIngredientsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    marginBottom: 12,
+  },
+  ingredientCard: {
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 10,
+  },
+  ingredientCardRow1: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  ingredientCardName: {
+    flex: 1,
+  },
+  ingredientCardFoodName: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#1C1C1E',
+  },
+  ingredientCardDelete: {
+    padding: 4,
+  },
+  ingredientCardRow2: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  ingredientCardMacros: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  ingredientCardMacro: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  ingredientCardQuantity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  ingredientQtyButton: {
+    padding: 6,
+  },
+  ingredientQtyInput: {
+    width: 60,
+    height: 36,
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    textAlign: 'center',
+  },
+  ingredientQtyUnit: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#8E8E93',
+  },
+  createPreview: {
+    marginTop: 20,
+    padding: 16,
+    backgroundColor: '#F0F7FF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#D6E4F0',
+  },
+  createPreviewLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#007AFF',
+    marginBottom: 10,
+  },
+  createPreviewMacros: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 16,
+    marginBottom: 16,
+  },
+  createPreviewMacro: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  createPreviewValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  createPreviewUnit: {
+    fontSize: 13,
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  footerActionButtonSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    backgroundColor: '#FFF',
+    borderColor: '#E5E5EA',
+  },
+  footerActionButtonTextSecondary: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  // Section header for saved recipes
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFF',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  addCustomButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#F0F7FF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D6E4F0',
+  },
+  addCustomButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  // Premade recipe item (in modal)
+  premadeRecipeItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    marginHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E5E5EA',
+  },
+  premadeRecipeContent: {
+    flex: 1,
+    marginRight: 12,
+  },
+  premadeRecipeHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  premadeRecipeName: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    flex: 1,
+  },
+  premadeRecipeServings: {
+    fontSize: 13,
+    color: '#8E8E93',
+    backgroundColor: '#F2F2F7',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  premadeRecipeDescription: {
+    fontSize: 14,
+    color: '#8E8E93',
+    marginBottom: 10,
+    lineHeight: 20,
+  },
+  premadeRecipeMacros: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  premadeMacroItem: {
+    alignItems: 'center',
+  },
+  premadeMacroValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  premadeMacroLabel: {
+    fontSize: 10,
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  premadeSaveButton: {
+    padding: 8,
+  },
 });
