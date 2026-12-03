@@ -244,17 +244,11 @@ export default function DashboardScreen() {
       <View style={styles.streakSplitCard}>
         {/* Left column - BEST STREAK (larger multi-tone gold hero) */}
         <View style={styles.streakLeftColumn}>
-          {/* Hero zone - no pastel fill, just the flame badge as visual anchor */}
+          {/* Hero zone - warm-gold surface tint per streakHeroTint token */}
           <View style={styles.streakHeroWrapper}>
-            {/* 54x54 circular badge with multi-tone gold flame */}
+            {/* 54x54 circular badge with single amber flame (design token) */}
             <View style={styles.streakBestIconWrapper}>
-              <Ionicons name="flame" size={30} color="#F59E0B" />
-              <Ionicons
-                name="flame"
-                size={16}
-                color="#FDE047"
-                style={styles.streakBestFlameHighlight}
-              />
+              <Ionicons name="flame" size={28} color="#D97706" />
             </View>
             <Text style={styles.streakBestValue}>{streak.longest_streak}</Text>
             <Text style={styles.streakBestLabel}>BEST STREAK</Text>
@@ -264,11 +258,8 @@ export default function DashboardScreen() {
 
         {/* Right column - CURRENT STREAK + Weekly Recap + 7-Day Strip */}
         <View style={styles.streakRightColumn}>
-          {/* Current streak header */}
+          {/* Current streak header - no duplicate flame icon */}
           <View style={styles.streakCurrentHeader}>
-            <View style={styles.streakCurrentIconWrapper}>
-              <Ionicons name="flame" size={22} color="#F97316" />
-            </View>
             <View style={styles.streakCurrentInfo}>
               <Text style={styles.streakCurrentValue}>{streak.current_streak}</Text>
               <Text style={styles.streakCurrentLabel}>CURRENT STREAK</Text>
@@ -289,31 +280,32 @@ export default function DashboardScreen() {
               const status = activityGrid[dateStr] || 'none';
               const isToday = dateStr === todayStr;
 
+              // Use design tokens from .impeccable.md
               let iconName = 'ellipse-outline';
-              let iconColor = '#94A3B8'; // Darker for outdoor readability on light bg
-              let badgeBg = '#F8FAFC';
+              let iconColor = '#CBD5E1'; // quieter unlogged: slate-300
+              let badgeBg = '#F8FAFC';   // quieter unlogged: slate-50
               let badgeBorder = '#E2E8F0';
 
               if (status === 'workout') {
-                badgeBg = '#FFF7ED';
-                badgeBorder = '#FED7AA';
+                badgeBg = '#FFF7ED';      // flameTint token
                 iconName = 'flame';
-                iconColor = '#F97316';
+                iconColor = '#16A34A';    // workoutDone token
+                badgeBorder = '#FED7AA';
               } else if (status === 'rest') {
                 badgeBg = '#EFF6FF';
-                badgeBorder = '#BFDBFE';
                 iconName = 'shield-outline';
-                iconColor = '#3B82F6';
+                iconColor = '#3B82F6';    // restDay token
+                badgeBorder = '#DBEAFE';
               }
 
               const badgeStyle = isToday
-                ? [styles.streakWeekBadge, styles.streakWeekBadgeToday, { backgroundColor: badgeBg, borderColor: iconColor }]
+                ? [styles.streakWeekBadge, styles.streakWeekBadgeToday, { backgroundColor: badgeBg, borderColor: badgeBorder }]
                 : [styles.streakWeekBadge, { backgroundColor: badgeBg, borderColor: badgeBorder }];
 
               return (
                 <View key={dateStr} style={styles.streakWeekBadgeWrapper}>
                   <View style={badgeStyle}>
-                    <Ionicons name={iconName as any} size={11} color={iconColor} />
+                    <Ionicons name={iconName as any} size={10} color={iconColor} />
                   </View>
                   <Text style={styles.streakWeekDayLabel}>{dayLabels[idx]}</Text>
                 </View>
@@ -767,9 +759,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   skeletonGridCell: {
-    width: 36,
-    height: 36,
-    borderRadius: 6,
+    width: 44,
+    height: 44,
+    borderRadius: 8,
     backgroundColor: '#E2E8F0',
   },
   // Top streak section
@@ -782,7 +774,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
     paddingVertical: 16,
     paddingHorizontal: 14,
     shadowColor: '#0F172A',
@@ -793,39 +785,37 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  // Left column - BEST STREAK hero (flex: 0.85)
+  // Left column - BEST STREAK hero (equal visual weight)
   streakLeftColumn: {
-    flex: 0.85,
+    flex: 1,
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 4,
   },
-  // Hero zone for BEST STREAK - no fill, just centers the badge stack
+  // Hero zone for BEST STREAK - subtle warm-gold surface tint with rounded corners
   streakHeroWrapper: {
-    padding: 10,
+    padding: 12,
     width: '100%',
     alignItems: 'center',
-  },
-  // 54x54 circular badge with multi-tone gold flame
-  streakBestIconWrapper: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
     backgroundColor: '#FFFBEB',
+    borderRadius: 14,
+  },
+  // 54x54 circular badge with single amber flame (design tokens: amber + amberTint)
+  streakBestIconWrapper: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FEF3C7', // amberTint
     borderWidth: 1.5,
     borderColor: '#FDE68A',
-    shadowColor: '#F59E0B',
+    shadowColor: '#D97706', // amber
     shadowOpacity: 0.25,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
-  },
-  // Inner flame highlight for metallic gold core
-  streakBestFlameHighlight: {
-    position: 'absolute',
-    bottom: 13,
   },
   // Significantly larger best streak number
   streakBestValue: {
@@ -835,12 +825,13 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     lineHeight: 42,
   },
-  // BEST STREAK label
+  // BEST STREAK label - consolidated to label token
   streakBestLabel: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
     color: '#64748B',
-    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   // ALL-TIME label (minimal, subtle)
   streakAllTimePillText: {
@@ -848,28 +839,24 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#94A3B8', // Subtle slate for minimal look
     letterSpacing: 0.5,
-    marginTop: 2,
+    marginTop: 4,
   },
-  // Right column - CURRENT STREAK + Weekly Recap + 7-Day Strip (flex: 1.25)
+  // Right column - CURRENT STREAK + Weekly Recap + 7-Day Strip (equal visual weight)
   streakRightColumn: {
-    flex: 1.25,
+    flex: 1,
+    minWidth: 0,
+    flexShrink: 1,
     alignItems: 'flex-start',
+    justifyContent: 'center',
     gap: 8,
+    paddingVertical: 4,
+    paddingRight: 8, // Comfortable right padding so 7 badges stay inside card bounds
   },
   // Current streak header row (icon + text)
   streakCurrentHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-  },
-  // 40x40 orange-tinted circle with flame
-  streakCurrentIconWrapper: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#FFF7ED',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   // Current streak text info
   streakCurrentInfo: {
@@ -883,10 +870,10 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     lineHeight: 30,
   },
-  // CURRENT STREAK label
+  // CURRENT STREAK label - consolidated to label token
   streakCurrentLabel: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
     color: '#475569',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -896,6 +883,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '500',
     color: '#64748B',
+    marginTop: 2,
   },
   // Weekly recap line (11px, tabular-nums)
   streakWeeklyRecap: {
@@ -904,27 +892,31 @@ const styles = StyleSheet.create({
     color: '#64748B',
     fontVariant: ['tabular-nums'],
     lineHeight: 14,
-    marginTop: 2,
+    marginTop: 6,
   },
   // 7-day horizontal status row
   streakWeekRow: {
     flexDirection: 'row',
     justifyContent: 'flex-start',
     alignItems: 'flex-start',
-    gap: 4,
-    marginTop: 4,
+    gap: 4, // Tighter gap so 7 badges fit comfortably with right padding
+    marginTop: 6,
+    flexWrap: 'nowrap',
   },
   streakWeekBadgeWrapper: {
     alignItems: 'center',
-    gap: 1,
+    gap: 2,
+    flexShrink: 1,
+    minWidth: 0,
   },
   streakWeekBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0, // Badge itself stays fixed size
   },
   streakWeekBadgeToday: {
     borderWidth: 2,
@@ -961,7 +953,7 @@ const styles = StyleSheet.create({
   },
   // Calories row (full width)
   caloriesRow: {
-    marginBottom: 14,
+    marginBottom: 12,
   },
   caloriesLabelRow: {
     flexDirection: 'row',
@@ -982,17 +974,20 @@ const styles = StyleSheet.create({
   macroColumn: {
     flex: 1,
     alignItems: 'center',
+    gap: 6,
   },
+  // Macro labels (Protein, Carbs, Fat) - consolidated to label token
   macroLabel: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '500',
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
     marginBottom: 6,
+    color: '#64748B',
   },
   macroProgressTrack: {
     width: '100%',
-    height: 4,
+    height: 6,
     backgroundColor: '#E2E8F0',
     borderRadius: 9999,
     overflow: 'hidden',
@@ -1054,7 +1049,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 9999,
   },
   // Workout summary
   workoutHeader: {
@@ -1219,7 +1214,7 @@ const styles = StyleSheet.create({
   gridHeader: {
     flexDirection: 'column',
     alignItems: 'flex-start',
-    gap: 2,
+    gap: 4,
     marginBottom: 10,
   },
   gridNote: {
@@ -1231,28 +1226,31 @@ const styles = StyleSheet.create({
   legend: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    marginBottom: 10,
-    paddingVertical: 6,
+    marginBottom: 12,
+    paddingVertical: 8,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 8,
   },
   legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 3,
+    width: 12,
+    height: 12,
+    borderRadius: 4,
   },
+  // Legend labels (Workout, Rest Day, No Activity) - consolidated to label token
   legendText: {
-    fontSize: 11,
-    color: '#475569',
+    fontSize: 10,
     fontWeight: '500',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   gridContainer: {
     backgroundColor: '#F8FAFC',
     borderRadius: 14,
-    padding: 10,
+    padding: 12,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -1264,12 +1262,12 @@ const styles = StyleSheet.create({
   gridRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   gridCell: {
-    width: 34,
-    height: 34,
-    borderRadius: 6,
+    width: 44,
+    height: 44,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1295,7 +1293,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 14, // Increased for clean clearance from content below
+    paddingRight: 4,
   },
   goalsButton: {
     padding: 4,

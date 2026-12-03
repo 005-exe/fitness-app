@@ -102,7 +102,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#ECEFF4',
     paddingTop: 16,
   },
   scrollView: {
@@ -122,8 +122,8 @@ const styles = StyleSheet.create({
   skeletonRow: {
     height: 56,
     marginBottom: 12,
-    borderRadius: 12,
-    backgroundColor: '#E5E5EA',
+    borderRadius: 16,
+    backgroundColor: '#E2E8F0',
   },
   // Sections
   section: {
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#1C1C1E',
+    color: '#0F172A',
     marginBottom: 12,
   },
   // Reset Schedule
@@ -141,23 +141,23 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF',
     borderRadius: 16,
     padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E5E5EA',
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   resetDescription: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: '#475569',
     marginBottom: 16,
     lineHeight: 20,
   },
   resetButton: {
     paddingVertical: 14,
-    backgroundColor: '#FF3B30',
+    backgroundColor: '#DC2626',
     borderRadius: 12,
     alignItems: 'center',
   },

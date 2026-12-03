@@ -796,7 +796,7 @@ export default function WorkoutsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F6F8', // Dashboard canvas token
+    backgroundColor: '#ECEFF4', // canvas token
     paddingTop: 12,
   },
   skeletonContainer: {
@@ -884,10 +884,10 @@ const styles = StyleSheet.create({
   dayCardExpanded: {
     paddingBottom: 14,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   dayCardRest: {
     // Rest days use same white surface as workout days; only dot color differentiates
@@ -913,9 +913,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   dayColorDotRest: {
-    borderWidth: 2,
-    borderColor: '#3B82F6', // restDay token
-    backgroundColor: 'transparent',
+    backgroundColor: '#3B82F6', // restDay token (solid fill)
   },
   dayInfo: {},
   dayLabel: {
@@ -1002,8 +1000,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9', // neutral canvas token
-    borderRadius: 10,
+    backgroundColor: '#FFFFFF', // surface token
+    borderWidth: 1,
+    borderColor: '#E2E8F0', // cardBorder token
+    borderRadius: 14,
     padding: 12,
   },
   exerciseInfo: {
