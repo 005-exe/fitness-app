@@ -497,3 +497,20 @@ User pinned the training-log direction in `.impeccable/surfaces/mobile-app-tabs.
 **VERIFIED (live, compiled build):** `PORT=3100 node dist/index.js` → `/api/health` 200; `/api/streaks/rest-days?date_from=2026-11-04&date_to=2026-12-03` → **200 `[]`** (the empty case that previously crashed). No packages installed; no `.env` touched.
 
 **Deliberately deferred:** generic async-error hardening (`asyncHandler` wrapper for all routes, or Express 5 upgrade) so future async throws return 500 instead of killing the process — not done to keep the deadline scope small.
+
+---
+
+### ✅ RESOLVED: Flutter web on Vercel not pulling database — 2026-12-03
+
+**Symptom:** Flutter web on `decal-fitness-app.vercel.app` rendered but showed no DB data; React Native (native, `mobile/.env` LAN IP) worked fine.
+
+**Root cause (verified live):** The deployed `main.dart.js` contained `http://localhost:3000/api` (1 hit, zero `/api` hits) — the committed `vercel.json` build command ran `flutter build web --release` **without** `--dart-define=API_BASE_URL=/api`, so the default `localhost` was compiled into the bundle. In a browser `localhost` = the viewer's own machine. Vercel's `/api/:path*` → Railway rewrite itself was already correct (live `/api/foods` returned all 50 foods).
+
+**Fix (CLI static deploy, no source code/API/server changes, no packages):**
+- `fitness_app_flutter/vercel.json` — removed stale `installCommand`/`buildCommand` (Vercel project settings were overriding them anyway, so these were also cleared via `npx vercel project update ... --install-command "echo skip-install" --build-command "echo skip-build" --framework other --output-directory build/web`). Deploy the prebuilt bundle compiled with `--dart-define=API_BASE_URL=/api`.
+- `fitness_app_flutter/.vercelignore` — restored, with working whitelist (`*`, `!vercel.json`, `!build`, `!build/web`, `!build/web/**`). Note: `!build` (no trailing slash) is required for the whitelist to work; `!build/` alone uploads only `vercel.json`. Dry run confirmed 40 bundle files + vercel.json (41 total, ~42 MB), no source/cache files.
+- No rebuild needed: local `build/web/main.dart.js` (12/3 21:51) was newer than all `lib/` sources and already had `/api` baked in.
+
+**Verified:** `npx vercel --prod --yes` → READY, aliased to `https://decal-fitness-app.vercel.app`. Live `/api/health` → `{"status":"ok"}`; live `main.dart.js` → 0 `localhost:3000` hits, 1 `/api` base hit, byte-identical to local (3,364,502 bytes). No git commit made (per user instruction).
+
+**Left as-is:** stale `build/web/vercel.json` inside the bundle still has the placeholder API destination — it is not used by Vercel routing, so it was left untouched. Vercel deployment protection setting unchanged.
