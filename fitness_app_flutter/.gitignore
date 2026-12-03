@@ -1,0 +1,66 @@
+# Dependencies
+.dart_tool/
+.packages
+pubspec.lock
+
+# Build outputs
+build/
+.dart_tool/
+*.dart_tool/
+
+# Generated files
+*.g.dart
+*.freezed.dart
+*.gr.dart
+
+# Environment files (contains secrets)
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Testing
+coverage/
+
+# Flutter
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*
+fastlane/test_output/**/*
+
+# Keystore
+*.jks
+*.keystore
+
+# Xcode
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+xcuserdata/
+*.xccheckout
+
+# Android
+.gradle/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex

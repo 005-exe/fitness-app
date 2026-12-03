@@ -17,13 +17,37 @@ import recipesRouter from './routes/recipes';
 import exercisesRouter from './routes/exercises';
 import workoutsRouter from './routes/workouts';
 import streaksRouter from './routes/streaks';
+import scheduleRouter from './routes/schedule';
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
 // Middleware
+const explicitOrigins = [
+  process.env.CORS_ORIGIN || 'http://192.168.0.105:8081', // React Native (Expo)
+  process.env.FLUTTER_WEB_ORIGIN,                        // Flutter web (set in .env)
+  'http://localhost:3000',  // Flutter web (default)
+  'http://localhost:8080',  // Flutter web alt
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:8080',
+].filter(Boolean);
+
+const isProduction = process.env.NODE_ENV === 'production';
+
+// In development, allow any localhost/127.0.0.1 port + explicit origins
+// In production, only allow explicit origins
+const corsOrigin = isProduction
+  ? explicitOrigins
+  : (origin, callback) => {
+      if (!origin) return callback(null, true); // Allow non-browser requests (e.g., curl, Postman)
+      if (explicitOrigins.includes(origin)) return callback(null, true);
+      if (/^http:\/\/localhost:\d+$/.test(origin)) return callback(null, true);
+      if (/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) return callback(null, true);
+      return callback(new Error('Not allowed by CORS'));
+    };
+
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || '*', // Allow Expo dev server
+  origin: corsOrigin,
   credentials: true,
 }));
 app.use(express.json());
@@ -41,6 +65,7 @@ app.use('/api/recipes', recipesRouter);
 app.use('/api/exercises', exercisesRouter);
 app.use('/api/workouts', workoutsRouter);
 app.use('/api/streaks', streaksRouter);
+app.use('/api/schedule', scheduleRouter);
 
 // 404 handler
 app.use((_req, res) => {
