@@ -3,7 +3,7 @@
  */
 
 import { Router } from 'express';
-import { query, queryOne } from '../config/db';
+import { query, queryOne, execute } from '../config/db';
 import { validate } from '../middleware/validate';
 import { z } from 'zod';
 
@@ -17,6 +17,12 @@ const listExercisesQuery = z.object({
 
 const exerciseIdParams = z.object({
   id: z.coerce.number().int().positive(),
+});
+
+const createExerciseBody = z.object({
+  name: z.string().min(1).max(100),
+  muscle_group: z.enum(['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio']).optional(),
+  equipment: z.enum(['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'band']).optional(),
 });
 
 /**
@@ -67,6 +73,26 @@ router.get('/muscle-groups/list', async (_req, res) => {
     'SELECT DISTINCT `muscle_group` FROM `exercises` WHERE `muscle_group` IS NOT NULL ORDER BY `muscle_group`'
   );
   res.json(rows.map(r => r.muscle_group));
+});
+
+/**
+ * POST /api/exercises
+ * Create a new custom exercise
+ */
+router.post('/', validate({ body: createExerciseBody }), async (req, res) => {
+  const { name, muscle_group, equipment } = req.body as {
+    name: string;
+    muscle_group?: string;
+    equipment?: string;
+  };
+
+  const result = await execute(
+    'INSERT INTO `exercises` (`name`, `muscle_group`, `equipment`) VALUES (?, ?, ?)',
+    [name, muscle_group || null, equipment || null]
+  );
+
+  const newExercise = await queryOne('SELECT * FROM `exercises` WHERE `id` = ?', [result.insertId]);
+  res.status(201).json(newExercise);
 });
 
 export default router;

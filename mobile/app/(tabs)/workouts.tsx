@@ -19,16 +19,49 @@ import { INITIAL_SCHEDULE, PREMADE_TEMPLATES } from '../../src/constants/schedul
 import {
   ExercisePickerModal,
   SetsRepsSheet,
+  isLightActivity,
 } from '../../src/components/WorkoutScheduleModals';
+import { safeGetItem, safeSetItem } from '../../src/utils/storage';
 
 export default function WorkoutsScreen() {
   // --- Data state ---
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // --- Schedule state (local only, resets on restart) ---
+  // --- Schedule state (persisted via AsyncStorage) ---
   const [schedule, setSchedule] = useState<ScheduleDay[]>(INITIAL_SCHEDULE);
+  const [scheduleLoaded, setScheduleLoaded] = useState(false);
   const [expandedDayIndex, setExpandedDayIndex] = useState<number | null>(null);
+
+  // Load schedule from AsyncStorage on mount
+  useEffect(() => {
+    const loadSchedule = async () => {
+      try {
+        const stored = await safeGetItem('workout_schedule');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          // Validate it's a proper 7-day schedule
+          if (Array.isArray(parsed) && parsed.length === 7) {
+            setSchedule(parsed);
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load schedule from storage:', e);
+      } finally {
+        setScheduleLoaded(true);
+      }
+    };
+    loadSchedule();
+  }, []);
+
+  // Save schedule to AsyncStorage whenever it changes
+  useEffect(() => {
+    if (scheduleLoaded) {
+      safeSetItem('workout_schedule', JSON.stringify(schedule)).catch((e) =>
+        console.error('Failed to save schedule:', e)
+      );
+    }
+  }, [schedule, scheduleLoaded]);
 
   // --- Touch-and-hold day swap state ---
   const [swapSourceIndex, setSwapSourceIndex] = useState<number | null>(null);
@@ -44,6 +77,7 @@ export default function WorkoutsScreen() {
 
   // --- Schedule sanitization on mount: enforce exactly 7 days (Day 1–Day 7) ---
   useEffect(() => {
+    if (!scheduleLoaded) return;
     const hasCorrectLength = schedule.length === 7;
     const hasCorrectLabels = schedule.every((d, i) => d.label === `Day ${i + 1}` && d.dayOfWeek === i);
     if (!hasCorrectLength || !hasCorrectLabels) {
@@ -51,10 +85,10 @@ export default function WorkoutsScreen() {
       setExpandedDayIndex(null);
       setSwapSourceIndex(null);
     }
-  }, []);
+  }, [scheduleLoaded]);
 
   // --- Reset schedule to premade default ---
-  const handleResetSchedule = () => {
+  const handleResetSchedule = async () => {
     Alert.alert(
       'Reset Schedule to Default?',
       'This will replace your current 7-day schedule with the premade Push/Legs/Pull + 4 Rest Days. Your custom days will be lost.',
@@ -63,10 +97,15 @@ export default function WorkoutsScreen() {
         {
           text: 'Reset',
           style: 'destructive',
-          onPress: () => {
+          onPress: async () => {
             setSchedule(INITIAL_SCHEDULE);
             setExpandedDayIndex(null);
             setSwapSourceIndex(null);
+            try {
+              await safeSetItem('workout_schedule', JSON.stringify(INITIAL_SCHEDULE));
+            } catch (e) {
+              console.error('Failed to save reset schedule:', e);
+            }
           },
         },
       ]
@@ -81,18 +120,29 @@ export default function WorkoutsScreen() {
   const addExerciseToDay = (dayIndex: number, exercise: Exercise) => {
     // Capture the current exercise count to compute the new exercise's index
     const currentExerciseCount = schedule[dayIndex]?.exercises.length ?? 0;
+    const day = schedule[dayIndex];
+    const isRestDay = day?.isRestDay ?? false;
+    // Default to minutes mode for cardio or when adding to a Rest Day
+    const isCardio = exercise.muscle_group === 'cardio' || isLightActivity(exercise.name);
+    const defaultMode = isRestDay || isCardio ? 'minutes' : 'sets';
+    const defaultMinutes = isRestDay || isCardio ? 20 : 0;
+    const defaultSets = defaultMode === 'sets' ? 3 : 1;
+    const defaultReps = defaultMode === 'sets' ? 10 : defaultMinutes;
+
     setSchedule((prev) => {
       const day = prev[dayIndex];
       const newExercise: ScheduleExercise = {
         exerciseId: exercise.id,
         name: exercise.name,
-        sets: 3,
-        reps: 10,
+        sets: defaultSets,
+        reps: defaultReps,
+        repsDisplay: defaultMode === 'minutes' ? `${defaultMinutes} mins` : undefined,
         muscleGroup: exercise.muscle_group,
         equipment: exercise.equipment,
         orderIndex: day.exercises.length,
       };
-      const updatedDay = { ...day, exercises: [...day.exercises, newExercise], isRestDay: false };
+      // Keep isRestDay as-is when adding activity to a Rest Day
+      const updatedDay = { ...day, exercises: [...day.exercises, newExercise] };
       return prev.map((d, i) => (i === dayIndex ? updatedDay : d));
     });
     // Close picker first, then open sets/reps sheet for the new exercise
@@ -126,8 +176,20 @@ export default function WorkoutsScreen() {
     if (sheetDayIndex === null || sheetExerciseIndex === null) return;
     setSchedule((prev) => {
       const day = prev[sheetDayIndex];
+      const exercise = day.exercises[sheetExerciseIndex];
+      if (!exercise) return prev;
+      // Detect minutes mode: if exercise already has repsDisplay, or muscleGroup is cardio, or it's a rest day
+      const isMinutesMode = exercise.repsDisplay != null || exercise.muscleGroup === 'cardio' || day.isRestDay;
       const updatedExercises = day.exercises.map((ex, i) =>
-        i === sheetExerciseIndex ? { ...ex, sets, reps } : ex
+        i === sheetExerciseIndex
+          ? {
+              ...ex,
+              sets,
+              reps,
+              // Set repsDisplay for minutes mode (e.g., "20 mins")
+              repsDisplay: isMinutesMode ? `${reps} mins` : undefined,
+            }
+          : ex
       );
       return prev.map((d, i) => (i === sheetDayIndex ? { ...d, exercises: updatedExercises } : d));
     });
@@ -265,15 +327,27 @@ export default function WorkoutsScreen() {
       const workoutData = {
         name: fallbackName,
         date: todayStr,
-        exercises: day.exercises.map((ex) => ({
-          exercise_id: ex.exerciseId,
-          sets: Array.from({ length: ex.sets }, () => ({ reps: ex.reps, weight_kg: 0 })),
-        })),
+        exercises: day.exercises.map((ex) => {
+          // If repsDisplay exists (e.g., "20 mins"), it's a minutes-mode activity
+          // Send sets: 1, reps: minutes to satisfy API validation
+          if (ex.repsDisplay) {
+            const minutes = parseInt(ex.repsDisplay.replace(/\D/g, ''), 10) || ex.reps;
+            return {
+              exercise_id: ex.exerciseId,
+              sets: Array.from({ length: 1 }, () => ({ reps: minutes, weight_kg: 0 })),
+            };
+          }
+          // Regular sets/reps mode
+          return {
+            exercise_id: ex.exerciseId,
+            sets: Array.from({ length: ex.sets }, () => ({ reps: ex.reps, weight_kg: 0 })),
+          };
+        }),
       };
 
       await workoutApi.create(workoutData);
 
-      Alert.alert('Workout logged!');
+      Alert.alert(day.isRestDay ? 'Rest activity logged!' : 'Workout logged!');
     } catch (e) {
       console.error('Failed to log workout:', e);
       const msg = e instanceof Error ? e.message : 'Failed to log workout. Please try again.';
@@ -402,9 +476,51 @@ export default function WorkoutsScreen() {
             </View>
 
             {item.isRestDay ? (
-              // Rest day content
+              // Rest day content — show added light activities
               <View style={styles.restDayContent}>
-                <Text style={styles.restDayNote}>Rest day — tap + to add light activity</Text>
+                {item.exercises.length > 0 && (
+                  <View style={styles.exerciseList}>
+                    {item.exercises.map((ex, exIdx) => (
+                      <View key={`${ex.exerciseId}-${exIdx}`} style={styles.exerciseRow}>
+                        <View style={styles.exerciseInfo}>
+                          <Text style={styles.exerciseName}>{ex.name}</Text>
+                          <View style={styles.exerciseMeta}>
+                            {ex.muscleGroup && (
+                              <Text style={styles.exerciseMetaText}>
+                                {ex.muscleGroup.charAt(0).toUpperCase() + ex.muscleGroup.slice(1)}
+                              </Text>
+                            )}
+                            {ex.equipment && (
+                              <Text style={styles.exerciseMetaText}>{ex.equipment}</Text>
+                            )}
+                          </View>
+                        </View>
+                        <View style={styles.exerciseActions}>
+                          <Text style={styles.setsRepsBadge}>
+                            {ex.repsDisplay || `${ex.sets} × ${ex.reps}`}
+                          </Text>
+                          <TouchableOpacity
+                            style={styles.actionIcon}
+                            onPress={() => editExerciseSetsReps(index, exIdx)}
+                          >
+                            <Ionicons name="create-outline" size={20} color="#007AFF" />
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.actionIcon}
+                            onPress={() => removeExerciseFromDay(index, exIdx)}
+                          >
+                            <Ionicons name="trash-outline" size={20} color="#FF3B30" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                <Text style={styles.restDayNote}>
+                  {item.exercises.length > 0
+                    ? 'Rest day — tap + to add more light activity'
+                    : 'Rest day — tap + to add light activity'}
+                </Text>
                 <TouchableOpacity
                   style={styles.addButton}
                   onPress={() => openPickerForDay(index)}
@@ -412,6 +528,15 @@ export default function WorkoutsScreen() {
                   <Ionicons name="add" size={20} color="#FFF" />
                   <Text style={styles.addButtonText}>Add Activity</Text>
                 </TouchableOpacity>
+                {item.exercises.length > 0 && (
+                  <TouchableOpacity
+                    style={styles.logRestButton}
+                    onPress={() => logWorkoutFromDay(index)}
+                  >
+                    <Ionicons name="checkmark-circle-outline" size={20} color="#FFF" />
+                    <Text style={styles.logRestButtonText}>Log Rest Activity</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             ) : (
               // Training day content
@@ -559,6 +684,8 @@ export default function WorkoutsScreen() {
             sets={sheetDayIndex !== null && sheetExerciseIndex !== null ? schedule[sheetDayIndex].exercises[sheetExerciseIndex]?.sets ?? 3 : 3}
             reps={sheetDayIndex !== null && sheetExerciseIndex !== null ? schedule[sheetDayIndex].exercises[sheetExerciseIndex]?.reps ?? 10 : 10}
             onChange={handleSetsRepsChange}
+            muscleGroup={sheetDayIndex !== null && sheetExerciseIndex !== null ? schedule[sheetDayIndex].exercises[sheetExerciseIndex]?.muscleGroup : undefined}
+            isRestDay={sheetDayIndex !== null ? schedule[sheetDayIndex].isRestDay : false}
           />
         </>
       )}
@@ -888,6 +1015,21 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   logWorkoutButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFF',
+  },
+  logRestButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    backgroundColor: '#34C759',
+    borderRadius: 12,
+    marginTop: 12,
+  },
+  logRestButtonText: {
     fontSize: 16,
     fontWeight: '700',
     color: '#FFF',

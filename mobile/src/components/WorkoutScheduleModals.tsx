@@ -10,11 +10,13 @@ import {
   Keyboard,
   Platform,
   KeyboardAvoidingView,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Exercise, ScheduleDay } from '../types';
 import { DAY_LABELS, DAY_FULL_LABELS } from '../constants';
+import { workoutApi } from '../services/api';
 
 interface ExercisePickerModalProps {
   visible: boolean;
@@ -33,6 +35,8 @@ interface SetsRepsSheetProps {
   sets: number;
   reps: number;
   onChange: (sets: number, reps: number) => void;
+  muscleGroup?: string;
+  isRestDay?: boolean;
 }
 
 interface AddDayModalProps {
@@ -45,7 +49,7 @@ const LIGHT_ACTIVITY_KEYWORDS = [
   'walk', 'jog', 'cycl', 'swim', 'yoga', 'stretch', 'mobilit', 'foam roll',
 ];
 
-const isLightActivity = (name: string) =>
+export const isLightActivity = (name: string) =>
   LIGHT_ACTIVITY_KEYWORDS.some((k) => name.toLowerCase().includes(k));
 
 // ----------------------------------------------------------
@@ -61,6 +65,11 @@ export function ExercisePickerModal({
   onFallback,
 }: ExercisePickerModalProps) {
   const [search, setSearch] = React.useState('');
+  const [showCustomForm, setShowCustomForm] = React.useState(false);
+  const [customName, setCustomName] = React.useState('');
+  const [customMuscleGroup, setCustomMuscleGroup] = React.useState('');
+  const [customEquipment, setCustomEquipment] = React.useState('');
+  const [creating, setCreating] = React.useState(false);
 
   const filtered = exercises.filter((ex) => {
     const matchesSearch = ex.name.toLowerCase().includes(search.toLowerCase());
@@ -82,6 +91,69 @@ export function ExercisePickerModal({
   // Sorted group entries for stable rendering
   const sortedGroups = React.useMemo(() => Object.entries(grouped).sort(([a], [b]) => a.localeCompare(b)), [grouped]);
 
+  const MUSCLE_GROUP_OPTIONS = [
+    { value: 'chest', label: 'Chest' },
+    { value: 'back', label: 'Back' },
+    { value: 'legs', label: 'Legs' },
+    { value: 'shoulders', label: 'Shoulders' },
+    { value: 'arms', label: 'Arms' },
+    { value: 'core', label: 'Core' },
+    { value: 'cardio', label: 'Cardio' },
+  ];
+
+  const EQUIPMENT_OPTIONS = [
+    { value: 'barbell', label: 'Barbell' },
+    { value: 'dumbbell', label: 'Dumbbell' },
+    { value: 'machine', label: 'Machine' },
+    { value: 'cable', label: 'Cable' },
+    { value: 'bodyweight', label: 'Bodyweight' },
+    { value: 'kettlebell', label: 'Kettlebell' },
+    { value: 'band', label: 'Band' },
+  ];
+
+  const handleCreateCustomExercise = async () => {
+    if (!customName.trim()) {
+      Alert.alert('Please enter an exercise name');
+      return;
+    }
+    setCreating(true);
+    try {
+      const newExercise = await workoutApi.createExercise({
+        name: customName.trim(),
+        muscle_group: customMuscleGroup || undefined,
+        equipment: customEquipment || undefined,
+      });
+      // Add to local exercises list so it appears immediately
+      // Note: This won't persist across app restarts, but the server has it
+      setShowCustomForm(false);
+      setCustomName('');
+      setCustomMuscleGroup('');
+      setCustomEquipment('');
+      onSelect(newExercise);
+      onClose();
+    } catch (e) {
+      console.error('Failed to create exercise:', e);
+      Alert.alert('Failed to create exercise. Please try again.');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleSearchChange = (text: string) => {
+    setSearch(text);
+    // Auto-return to premade list when search text changes/clears
+    if (showCustomForm) {
+      setShowCustomForm(false);
+      setCustomName('');
+      setCustomMuscleGroup('');
+      setCustomEquipment('');
+    }
+    // Pre-fill custom name with search query when opening form (only when not in custom form)
+    if (!showCustomForm && !customName) {
+      setCustomName(text);
+    }
+  };
+
   if (!visible) return null;
 
   return (
@@ -91,8 +163,17 @@ export function ExercisePickerModal({
         <View style={styles.modalContentWrapper}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{title}</Text>
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={24} color="#8E8E93" />
+            <TouchableOpacity onPress={() => {
+              if (showCustomForm) {
+                setShowCustomForm(false);
+                setCustomName('');
+                setCustomMuscleGroup('');
+                setCustomEquipment('');
+              } else {
+                onClose();
+              }
+            }}>
+              <Ionicons name={showCustomForm ? 'chevron-back' : 'close'} size={24} color="#8E8E93" />
             </TouchableOpacity>
           </View>
 
@@ -107,26 +188,111 @@ export function ExercisePickerModal({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              {/* Search */}
-              <View style={styles.modalSection}>
-                <Text style={styles.modalLabel}>Search</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={search}
-                  onChangeText={setSearch}
-                  placeholder="Search exercises..."
-                  autoCapitalize="words"
-                />
-              </View>
+              {/* Search - hide when in custom form */}
+              {!showCustomForm && (
+                <View style={styles.modalSection}>
+                  <Text style={styles.modalLabel}>Search</Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    value={search}
+                    onChangeText={handleSearchChange}
+                    placeholder="Search exercises..."
+                    autoCapitalize="words"
+                  />
+                </View>
+              )}
 
-              {sortedGroups.length === 0 ? (
+              {showCustomForm ? (
+                // Custom Exercise Form
+                <View style={styles.customFormSection}>
+                  <Text style={styles.customFormTitle}>Create Custom Exercise</Text>
+                  <Text style={styles.customFormSubtitle}>This will be saved to the database and available for future workouts.</Text>
+
+                  <View style={styles.modalSection}>
+                    <Text style={styles.modalLabel}>Exercise Name</Text>
+                    <TextInput
+                      style={styles.modalInput}
+                      value={customName}
+                      onChangeText={setCustomName}
+                      placeholder="e.g., Jogging"
+                      autoCapitalize="words"
+                      autoFocus
+                    />
+                  </View>
+
+                  <View style={styles.modalSection}>
+                    <Text style={styles.modalLabel}>Category</Text>
+                    <View style={styles.selectorGrid}>
+                      {MUSCLE_GROUP_OPTIONS.map((opt) => (
+                        <TouchableOpacity
+                          key={opt.value}
+                          style={[
+                            styles.selectorChip,
+                            customMuscleGroup === opt.value && styles.selectorChipActive,
+                          ]}
+                          onPress={() => setCustomMuscleGroup(customMuscleGroup === opt.value ? '' : opt.value)}
+                        >
+                          <Text style={[
+                            styles.selectorChipText,
+                            customMuscleGroup === opt.value && styles.selectorChipTextActive,
+                          ]}>
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+
+                  <View style={styles.modalSection}>
+                    <Text style={styles.modalLabel}>Equipment (optional)</Text>
+                    <View style={styles.selectorGrid}>
+                      {EQUIPMENT_OPTIONS.map((opt) => (
+                        <TouchableOpacity
+                          key={opt.value}
+                          style={[
+                            styles.selectorChip,
+                            customEquipment === opt.value && styles.selectorChipActive,
+                          ]}
+                          onPress={() => setCustomEquipment(customEquipment === opt.value ? '' : opt.value)}
+                        >
+                          <Text style={[
+                            styles.selectorChipText,
+                            customEquipment === opt.value && styles.selectorChipTextActive,
+                          ]}>
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.logButton, creating && styles.logButtonDisabled]}
+                    onPress={handleCreateCustomExercise}
+                    disabled={creating || !customName.trim()}
+                  >
+                    <Text style={styles.logButtonText}>{creating ? 'Creating...' : 'Create & Add'}</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : sortedGroups.length === 0 ? (
+                // Empty State with Large Circular + Button
                 <View style={styles.emptySection}>
-                  <Ionicons name={showLightActivitiesOnly ? 'walk-outline' : 'search-outline'} size={32} color="#8E8E93" />
+                  <TouchableOpacity
+                    style={styles.emptyAddButton}
+                    onPress={() => {
+                      setShowCustomForm(true);
+                      setCustomName(search); // Pre-fill with search query
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.emptyAddButtonInner}>
+                      <Ionicons name="add" size={32} color="#FFF" />
+                    </View>
+                  </TouchableOpacity>
                   <Text style={styles.emptyText}>
-                    {showLightActivitiesOnly
-                      ? 'No light activities found. Try "Walk", "Yoga", or "Stretch"'
-                      : 'No exercises match your search'}
+                    No exercises match your search
                   </Text>
+                  <Text style={styles.emptySubtext}>Add a custom exercise</Text>
                   {showLightActivitiesOnly && onFallback && (
                     <TouchableOpacity style={styles.fallbackButton} onPress={onFallback}>
                       <Text style={styles.fallbackButtonText}>Show All Exercises Instead</Text>
@@ -134,6 +300,7 @@ export function ExercisePickerModal({
                   )}
                 </View>
               ) : (
+                // Exercise List
                 <>
                   {sortedGroups.map(([groupTitle, items]) => (
                     <React.Fragment key={groupTitle}>
@@ -165,6 +332,26 @@ export function ExercisePickerModal({
                   ))}
                 </>
               )}
+
+              {/* Footer: Show only when search is empty and not in custom form (avoids duplicate + with empty state) */}
+              {!showCustomForm && search.trim() === '' && (
+                <View style={styles.footerSection}>
+                  <Text style={styles.footerTitle}>Not what you're looking for?</Text>
+                  <Text style={styles.footerSubtitle}>Add a custom exercise</Text>
+                  <TouchableOpacity
+                    style={styles.footerAddButton}
+                    onPress={() => {
+                      setShowCustomForm(true);
+                      setCustomName(search); // Pre-fill with current search text
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.footerAddButtonInner}>
+                      <Ionicons name="add" size={28} color="#FFF" />
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              )}
             </ScrollView>
           </KeyboardAvoidingView>
         </View>
@@ -174,7 +361,7 @@ export function ExercisePickerModal({
 }
 
 // ----------------------------------------------------------
-// Sets/Reps Stepper Bottom Sheet
+// Sets/Reps Stepper Bottom Sheet (with Minutes mode toggle)
 // ----------------------------------------------------------
 export function SetsRepsSheet({
   visible,
@@ -183,8 +370,15 @@ export function SetsRepsSheet({
   sets,
   reps,
   onChange,
+  muscleGroup,
+  isRestDay = false,
 }: SetsRepsSheetProps) {
-  const presets = [
+  const [mode, setMode] = React.useState<'sets' | 'minutes'>(() => {
+    const isCardio = muscleGroup === 'cardio';
+    return isRestDay || isCardio ? 'minutes' : 'sets';
+  });
+
+  const setsPresets = [
     { sets: 3, reps: 10, label: '3×10' },
     { sets: 3, reps: 8, label: '3×8' },
     { sets: 2, reps: 12, label: '2×12' },
@@ -192,7 +386,41 @@ export function SetsRepsSheet({
     { sets: 5, reps: 5, label: '5×5' },
   ];
 
+  const minutesPresets = [10, 15, 20, 30, 45];
+
   if (!visible) return null;
+
+  // In minutes mode, reps stores the minutes value
+  const currentMinutes = mode === 'minutes' ? reps : 0;
+
+  const handleModeChange = (newMode: 'sets' | 'minutes') => {
+    setMode(newMode);
+    if (newMode === 'minutes') {
+      // Switch to minutes: default to 20 mins, sets = 1
+      onChange(1, 20);
+    } else {
+      // Switch to sets/reps: default to 3×10
+      onChange(3, 10);
+    }
+  };
+
+  const handleSetsChange = (newSets: number) => {
+    if (mode === 'sets') {
+      onChange(newSets, reps);
+    }
+  };
+
+  const handleRepsChange = (newReps: number) => {
+    if (mode === 'sets') {
+      onChange(sets, newReps);
+    }
+  };
+
+  const handleMinutesChange = (newMinutes: number) => {
+    if (mode === 'minutes') {
+      onChange(1, newMinutes); // sets = 1, reps = minutes
+    }
+  };
 
   return (
     <Modal visible animationType="slide" transparent={true} onRequestClose={onClose}>
@@ -207,75 +435,165 @@ export function SetsRepsSheet({
             </TouchableOpacity>
           </View>
 
-          {/* Sets Stepper */}
-          <View style={styles.stepperSection}>
-            <Text style={styles.stepperLabel}>Sets</Text>
-            <View style={styles.stepperRow}>
-              <TouchableOpacity
-                style={styles.stepperButton}
-                onPress={() => onChange(Math.max(1, sets - 1), reps)}
-                disabled={sets <= 1}
+          {/* Mode Toggle: Sets & Reps vs Minutes */}
+          <View style={styles.modeToggle}>
+            <TouchableOpacity
+              style={[
+                styles.modeToggleOption,
+                mode === 'sets' && styles.modeToggleOptionActive,
+              ]}
+              onPress={() => handleModeChange('sets')}
+            >
+              <Text
+                style={[
+                  styles.modeToggleText,
+                  mode === 'sets' && styles.modeToggleTextActive,
+                ]}
               >
-                <Ionicons name="remove" size={24} color={sets <= 1 ? '#C7C7CC' : '#007AFF'} />
-              </TouchableOpacity>
-              <Text style={styles.stepperValue}>{sets}</Text>
-              <TouchableOpacity
-                style={styles.stepperButton}
-                onPress={() => onChange(Math.min(10, sets + 1), reps)}
-                disabled={sets >= 10}
+                Sets & Reps
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.modeToggleOption,
+                mode === 'minutes' && styles.modeToggleOptionActive,
+              ]}
+              onPress={() => handleModeChange('minutes')}
+            >
+              <Text
+                style={[
+                  styles.modeToggleText,
+                  mode === 'minutes' && styles.modeToggleTextActive,
+                ]}
               >
-                <Ionicons name="add" size={24} color={sets >= 10 ? '#C7C7CC' : '#007AFF'} />
-              </TouchableOpacity>
-            </View>
+                Minutes
+              </Text>
+            </TouchableOpacity>
           </View>
 
-          {/* Reps Stepper */}
-          <View style={styles.stepperSection}>
-            <Text style={styles.stepperLabel}>Reps per Set</Text>
-            <View style={styles.stepperRow}>
-              <TouchableOpacity
-                style={styles.stepperButton}
-                onPress={() => onChange(sets, Math.max(1, reps - 1))}
-                disabled={reps <= 1}
-              >
-                <Ionicons name="remove" size={24} color={reps <= 1 ? '#C7C7CC' : '#007AFF'} />
-              </TouchableOpacity>
-              <Text style={styles.stepperValue}>{reps}</Text>
-              <TouchableOpacity
-                style={styles.stepperButton}
-                onPress={() => onChange(sets, Math.min(50, reps + 1))}
-                disabled={reps >= 50}
-              >
-                <Ionicons name="add" size={24} color={reps >= 50 ? '#C7C7CC' : '#007AFF'} />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Quick Presets */}
-          <View style={styles.presetsSection}>
-            <Text style={styles.presetsLabel}>Quick Presets</Text>
-            <View style={styles.presetsRow}>
-              {presets.map((p) => (
-                <TouchableOpacity
-                  key={`${p.sets}x${p.reps}`}
-                  style={[
-                    styles.presetChip,
-                    sets === p.sets && reps === p.reps && styles.presetChipActive,
-                  ]}
-                  onPress={() => onChange(p.sets, p.reps)}
-                >
-                  <Text
-                    style={[
-                      styles.presetChipText,
-                      sets === p.sets && reps === p.reps && styles.presetChipTextActive,
-                    ]}
+          {mode === 'sets' ? (
+            <>
+              {/* Sets Stepper */}
+              <View style={styles.stepperSection}>
+                <Text style={styles.stepperLabel}>Sets</Text>
+                <View style={styles.stepperRow}>
+                  <TouchableOpacity
+                    style={styles.stepperButton}
+                    onPress={() => handleSetsChange(Math.max(1, sets - 1))}
+                    disabled={sets <= 1}
                   >
-                    {p.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
+                    <Ionicons name="remove" size={24} color={sets <= 1 ? '#C7C7CC' : '#007AFF'} />
+                  </TouchableOpacity>
+                  <Text style={styles.stepperValue}>{sets}</Text>
+                  <TouchableOpacity
+                    style={styles.stepperButton}
+                    onPress={() => handleSetsChange(Math.min(10, sets + 1))}
+                    disabled={sets >= 10}
+                  >
+                    <Ionicons name="add" size={24} color={sets >= 10 ? '#C7C7CC' : '#007AFF'} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Reps Stepper */}
+              <View style={styles.stepperSection}>
+                <Text style={styles.stepperLabel}>Reps per Set</Text>
+                <View style={styles.stepperRow}>
+                  <TouchableOpacity
+                    style={styles.stepperButton}
+                    onPress={() => handleRepsChange(Math.max(1, reps - 1))}
+                    disabled={reps <= 1}
+                  >
+                    <Ionicons name="remove" size={24} color={reps <= 1 ? '#C7C7CC' : '#007AFF'} />
+                  </TouchableOpacity>
+                  <Text style={styles.stepperValue}>{reps}</Text>
+                  <TouchableOpacity
+                    style={styles.stepperButton}
+                    onPress={() => handleRepsChange(Math.min(50, reps + 1))}
+                    disabled={reps >= 50}
+                  >
+                    <Ionicons name="add" size={24} color={reps >= 50 ? '#C7C7CC' : '#007AFF'} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Quick Presets (Sets/Reps) */}
+              <View style={styles.presetsSection}>
+                <Text style={styles.presetsLabel}>Quick Presets</Text>
+                <View style={styles.presetsRow}>
+                  {setsPresets.map((p) => (
+                    <TouchableOpacity
+                      key={`${p.sets}x${p.reps}`}
+                      style={[
+                        styles.presetChip,
+                        sets === p.sets && reps === p.reps && styles.presetChipActive,
+                      ]}
+                      onPress={() => onChange(p.sets, p.reps)}
+                    >
+                      <Text
+                        style={[
+                          styles.presetChipText,
+                          sets === p.sets && reps === p.reps && styles.presetChipTextActive,
+                        ]}
+                      >
+                        {p.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </>
+          ) : (
+            <>
+              {/* Minutes Stepper */}
+              <View style={styles.stepperSection}>
+                <Text style={styles.stepperLabel}>Duration (minutes)</Text>
+                <View style={styles.stepperRow}>
+                  <TouchableOpacity
+                    style={styles.stepperButton}
+                    onPress={() => handleMinutesChange(Math.max(1, currentMinutes - 1))}
+                    disabled={currentMinutes <= 1}
+                  >
+                    <Ionicons name="remove" size={24} color={currentMinutes <= 1 ? '#C7C7CC' : '#007AFF'} />
+                  </TouchableOpacity>
+                  <Text style={styles.stepperValue}>{currentMinutes} min</Text>
+                  <TouchableOpacity
+                    style={styles.stepperButton}
+                    onPress={() => handleMinutesChange(Math.min(120, currentMinutes + 1))}
+                    disabled={currentMinutes >= 120}
+                  >
+                    <Ionicons name="add" size={24} color={currentMinutes >= 120 ? '#C7C7CC' : '#007AFF'} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Quick Presets (Minutes) */}
+              <View style={styles.presetsSection}>
+                <Text style={styles.presetsLabel}>Quick Presets</Text>
+                <View style={styles.presetsRow}>
+                  {minutesPresets.map((m) => (
+                    <TouchableOpacity
+                      key={m}
+                      style={[
+                        styles.presetChip,
+                        currentMinutes === m && styles.presetChipActive,
+                      ]}
+                      onPress={() => handleMinutesChange(m)}
+                    >
+                      <Text
+                        style={[
+                          styles.presetChipText,
+                          currentMinutes === m && styles.presetChipTextActive,
+                        ]}
+                      >
+                        {m} min
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </>
+          )}
 
           {/* Done Button */}
           <TouchableOpacity style={styles.sheetDoneButton} onPress={onClose}>
@@ -500,6 +818,115 @@ const styles = StyleSheet.create({
     color: '#FFF',
   },
 
+  // Empty state with large + button
+  emptyAddButton: {
+    marginBottom: 16,
+  },
+  emptyAddButtonInner: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  emptySubtext: {
+    fontSize: 15,
+    color: '#007AFF',
+    fontWeight: '600',
+    marginTop: 4,
+  },
+
+  // Footer: Always-visible custom exercise prompt
+  footerSection: {
+    alignItems: 'center',
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E5E5EA',
+    marginTop: 8,
+  },
+  footerTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1C1C1E',
+    textAlign: 'center',
+  },
+  footerSubtitle: {
+    fontSize: 14,
+    color: '#8E8E93',
+    textAlign: 'center',
+  },
+  footerAddButton: {
+    marginTop: 8,
+  },
+  footerAddButtonInner: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+
+  // Custom exercise form
+  customFormSection: {
+    gap: 16,
+  },
+  customFormTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1C1C1E',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  customFormSubtitle: {
+    fontSize: 13,
+    color: '#8E8E93',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  selectorGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+  },
+  selectorChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: '#F2F2F7',
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+  },
+  selectorChipActive: {
+    backgroundColor: '#007AFF',
+    borderColor: '#007AFF',
+  },
+  selectorChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  selectorChipTextActive: {
+    color: '#FFF',
+  },
+  logButtonDisabled: {
+    opacity: 0.5,
+  },
+
   // Exercise picker (FlatList)
   exercisePickerItem: {
     backgroundColor: '#FFF',
@@ -560,7 +987,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     paddingBottom: 32,
     pointerEvents: 'auto',
-    maxHeight: '70%',
+    maxHeight: '85%',
   },
   sheetHandle: {
     width: 40,
@@ -583,6 +1010,33 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#1C1C1E',
     flexShrink: 1,
+  },
+  // Mode Toggle (Sets/Reps vs Minutes)
+  modeToggle: {
+    flexDirection: 'row',
+    backgroundColor: '#F2F2F7',
+    borderRadius: 10,
+    padding: 4,
+    marginBottom: 20,
+    marginHorizontal: 20,
+  },
+  modeToggleOption: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  modeToggleOptionActive: {
+    backgroundColor: '#007AFF',
+  },
+  modeToggleText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1C1C1E',
+  },
+  modeToggleTextActive: {
+    color: '#FFF',
   },
   stepperSection: {
     paddingHorizontal: 20,
