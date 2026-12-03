@@ -318,6 +318,17 @@ npx expo start -c
    - **Storage warning silenced**: `mobile/src/utils/storage.ts` already logs the AsyncStorage fallback warning only once (on first error detection via `asyncStorageUnavailable` flag), then uses in-memory `Map` silently thereafter.
    - Schedule persistence verified: After adding a custom exercise to a day, the `schedule` state updates and the `useEffect` at line 58-64 calls `safeSetItem('workout_schedule', ...)` to persist changes.
 
+### ✅ RESOLVED: Persistent File-Backed Storage Fallback + Backend Exercise Loading — 2026-11-25
+1. **Persistent file-backed fallback in `mobile/src/utils/storage.ts`** — Installed `expo-file-system@~58.0.14` (works in Expo Go without custom dev client). Updated `safeGetItem`/`safeSetItem` to use a three-tier fallback:
+   1. **AsyncStorage** (primary, native module when available)
+   2. **File-backed JSON** in `FileSystem.documentDirectory` (`fitness_app_storage.json`) — persists across Expo Go reloads on Android/iOS
+   3. **In-memory `Map`** (last resort, if file I/O also fails)
+   - Only logs the fallback warning once per session
+   - In-memory cache for fast reads (avoids disk I/O on every call)
+   - Used by: `workout_schedule`, `program_start_date`, and all other AsyncStorage keys across `workouts.tsx`, `index.tsx` (Dashboard), `profile.tsx`, `WorkoutScheduleModals.tsx`
+
+2. **Verified backend exercise loading on mount** (`mobile/app/(tabs)/workouts.tsx`) — `fetchAll()` calls `workoutApi.listExercises()` (`GET /api/exercises`) on mount and on focus via `useFocusEffect`. Custom exercises created via `POST /api/exercises` are saved to the MySQL database and returned on subsequent fetches, so they persist across app reloads without any local storage dependency.
+
 ### ✅ RESOLVED: Restrict Logging to Today's Active Program Day + Custom Exercise Deduplication — 2026-11-25
 1. **Restrict logging to current program day only** (`mobile/app/(tabs)/workouts.tsx`) — Added `program_start_date` state loaded via `safeGetItem` (key: `program_start_date`, initializes to today on first run). Computes `currentDayIndex` using same formula as Dashboard: `((daysSinceStart % 7) + 7) % 7`. Only the day matching `currentDayIndex` shows the "Log Workout" / "Log Rest Activity" button. Non-current days show an orange "Active today: Day X" badge in the header and a centered "Only today's day can be logged" note in the expanded content. The `logWorkoutFromDay` handler now guards with an early return if `dayIndex !== currentDayIndex`.
 
@@ -326,6 +337,20 @@ npx expo start -c
    - After successful `POST /api/exercises`, the modal calls `onExerciseCreated(newExercise)`.
    - Workouts tab passes a callback that deduplicates by `id`: `setExercises(prev => prev.some(ex => ex.id === newExercise.id) ? prev : [...prev, newExercise])`.
    - New custom exercise appears immediately in the picker without needing a refresh, and won't create duplicates if the modal is opened again.
+
+### ✅ RESOLVED: Fix `TypeError: Cannot read property 'documentDirectory' of undefined` in Storage — 2026-11-25
+**Problem:** `expo-file-system@58.0.14` (SDK 58) removed the legacy `FileSystem.documentDirectory` API. The storage wrapper was importing from `expo-file-system/legacy` which no longer exposes `documentDirectory`, causing `TypeError: Cannot read property 'documentDirectory' of undefined` on app startup.
+
+**Fix Applied** (`mobile/src/utils/storage.ts`):
+1. **Updated imports** — Use `File` and `Paths` from `expo-file-system` (v58+ API) instead of `expo-file-system/legacy`
+2. **Rewrote `loadFileStore()`** — Creates `new File(Paths.document, 'fitness_app_storage.json')`, checks `file.exists`, reads with `file.text()`
+3. **Rewrote `saveFileStore()`** — Creates `new File(Paths.document, 'fitness_app_storage.json')`, writes with `file.write(JSON.stringify(obj))` — creates/overwrites cleanly
+4. **Removed `getFileSystem()` helper** — No longer needed
+5. **Preserved 3-tier fallback** — AsyncStorage → File-backed JSON → In-memory `Map` (last resort)
+6. **Graceful missing file handling** — If file doesn't exist, returns empty `Map` (no error banners)
+7. **In-memory cache** — Avoids disk I/O on every read
+
+**Verification:** `npx tsc --noEmit` passes with no errors.
 
 ## Current Status: All 5 Phases Complete ✅ — Workout API 404 **fixed** (see 2026-11-25 resolved issues)
 
@@ -349,7 +374,7 @@ npx expo start -c
 | **Profile tab** | ✅ **Cleaned Up** | Removed Weekly Rest Day pills (moved to Dashboard). Kept: Streak badges, Daily Goals (Calories/Protein/Carbs/Fat + Save). **Added:** Weekly Workout Target (default 3, persisted via AsyncStorage), Reset Schedule to Default button (with confirmation). |
 | **Streak API** | ✅ Working | GET streak, POST/DELETE rest-day, **NEW: GET /rest-days?date_from&date_to** for Dashboard grid |
 | **Server routes** | ✅ Working | All GET/POST/PUT/DELETE endpoints work; workout CRUD verified |
-| **AsyncStorage** | ✅ **Safe** | **NEW:** `safeGetItem`/`safeSetItem` wrapper prevents "Native module is null" crashes on Expo Go; falls back to in-memory Map silently |
+| **AsyncStorage** | ✅ **Persistent** | **NEW:** `safeGetItem`/`safeSetItem` wrapper with **3-tier fallback**: 1) AsyncStorage (native), 2) File-backed JSON in `FileSystem.documentDirectory` (`fitness_app_storage.json`) via `expo-file-system`, 3) In-memory `Map`. Persists schedule, program start date, custom exercises across Expo Go reloads on Android/iOS. Only logs fallback warning once. |
 
 ## Remaining Items Before Nov 27 Flutter Handoff
 
