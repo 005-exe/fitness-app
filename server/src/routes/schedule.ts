@@ -3,7 +3,7 @@
  */
 
 import { Router } from 'express';
-import { query } from '../config/db';
+import { query } from '../config/db.js';
 
 const router = Router();
 

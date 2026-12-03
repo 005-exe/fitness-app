@@ -40,7 +40,7 @@ export function errorHandler(err: Error, _req: Request, res: Response, _next: Ne
 
   // MySQL errors (foreign key, duplicate key, etc.)
   if ('code' in err && typeof err.code === 'string') {
-    const mysqlErr = err as { code: string; errno: number; sqlMessage?: string };
+    const mysqlErr = err as unknown as { code: string; errno: number; sqlMessage?: string };
 
     switch (mysqlErr.code) {
       case 'ER_DUP_ENTRY':

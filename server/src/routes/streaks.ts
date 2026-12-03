@@ -3,9 +3,9 @@
  */
 
 import { Router } from 'express';
-import { validate } from '../middleware/validate';
+import { validate } from '../middleware/validate.js';
 import { z } from 'zod';
-import { getStreakData, addRestDay, removeRestDay } from '../utils/streak';
+import { getStreakData, addRestDay, removeRestDay } from '../utils/streak.js';
 
 const router = Router();
 
@@ -36,7 +36,7 @@ router.get('/', async (_req, res) => {
  */
 router.get('/rest-days', validate({ query: restDayQuery }), async (req, res) => {
   const { date_from, date_to } = req.query as { date_from?: string; date_to?: string };
-  const pool = (await import('../config/db')).default;
+  const pool = (await import('../config/db.js')).default;
 
   let query = 'SELECT date FROM rest_days WHERE user_id = ?';
   const params: (string | number)[] = [userId];
@@ -51,7 +51,7 @@ router.get('/rest-days', validate({ query: restDayQuery }), async (req, res) => 
   }
   query += ' ORDER BY date ASC';
 
-  const [rows] = await pool.execute(query, params);
+  const [rows] = (await pool.execute(query, params)) as unknown as [{ date: string }[], unknown];
   res.json(rows.map((r: { date: string }) => r.date));
 });
 

@@ -3,8 +3,8 @@
  */
 
 import { Router } from 'express';
-import { query, queryOne, execute } from '../config/db';
-import { validate } from '../middleware/validate';
+import { query, queryOne, execute } from '../config/db.js';
+import { validate } from '../middleware/validate.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -31,7 +31,7 @@ const createExerciseBody = z.object({
  */
 router.get('/', validate({ query: listExercisesQuery }), async (req, res, next) => {
   try {
-    const { muscle_group, limit, offset } = req.query as {
+    const { muscle_group, limit, offset } = req.query as unknown as {
       muscle_group?: string;
       limit: number;
       offset: number;

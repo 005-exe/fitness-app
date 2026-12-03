@@ -3,8 +3,8 @@
  */
 
 import { Router } from 'express';
-import { query, execute, queryOne } from '../config/db';
-import { validate } from '../middleware/validate';
+import { query, execute, queryOne } from '../config/db.js';
+import { validate } from '../middleware/validate.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -43,7 +43,7 @@ const listWorkoutsQuery = z.object({
  */
 router.get('/', validate({ query: listWorkoutsQuery }), async (req, res, next) => {
   try {
-    const { date_from, date_to, limit, offset } = req.query as {
+    const { date_from, date_to, limit, offset } = req.query as unknown as {
       date_from?: string;
       date_to?: string;
       limit: number;
@@ -69,7 +69,7 @@ router.get('/', validate({ query: listWorkoutsQuery }), async (req, res, next) =
     // Interpolate validated integers directly (MySQL doesn't support ? for LIMIT/OFFSET)
     sql += ` ORDER BY \`date\` DESC, \`created_at\` DESC LIMIT ${safeLimit} OFFSET ${safeOffset}`;
 
-    const workouts = await query(sql, params);
+    const workouts = await query<Record<string, any>>(sql, params);
 
     // Get exercises and sets for each workout
     for (const workout of workouts) {
@@ -81,6 +81,7 @@ router.get('/', validate({ query: listWorkoutsQuery }), async (req, res, next) =
         exercise_name: string;
         muscle_group: string | null;
         equipment: string | null;
+        sets: unknown[];
       }>(`
         SELECT we.*, e.\`name\` as exercise_name, e.\`muscle_group\`, e.\`equipment\`
         FROM \`workout_exercises\` we
@@ -120,7 +121,7 @@ router.get('/', validate({ query: listWorkoutsQuery }), async (req, res, next) =
 router.get('/:id', validate({ params: workoutIdParams }), async (req, res) => {
   const { id } = req.params as { id: string };
 
-  const workout = await queryOne('SELECT * FROM `workouts` WHERE `id` = ? AND `user_id` = ?', [id, userId]);
+  const workout = await queryOne<Record<string, any>>('SELECT * FROM `workouts` WHERE `id` = ? AND `user_id` = ?', [id, userId]);
   if (!workout) {
     return res.status(404).json({ error: 'Workout not found' });
   }
@@ -133,6 +134,7 @@ router.get('/:id', validate({ params: workoutIdParams }), async (req, res) => {
     exercise_name: string;
     muscle_group: string | null;
     equipment: string | null;
+    sets: unknown[];
   }>(`
     SELECT we.*, e.\`name\` as exercise_name, e.\`muscle_group\`, e.\`equipment\`
     FROM \`workout_exercises\` we

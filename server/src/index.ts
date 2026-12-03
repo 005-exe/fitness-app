@@ -6,18 +6,18 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import { testConnection } from './config/db';
-import { errorHandler } from './middleware/errorHandler';
+import { testConnection } from './config/db.js';
+import { errorHandler } from './middleware/errorHandler.js';
 
 // Route imports
-import foodsRouter from './routes/foods';
-import foodLogsRouter from './routes/foodLogs';
-import goalsRouter from './routes/goals';
-import recipesRouter from './routes/recipes';
-import exercisesRouter from './routes/exercises';
-import workoutsRouter from './routes/workouts';
-import streaksRouter from './routes/streaks';
-import scheduleRouter from './routes/schedule';
+import foodsRouter from './routes/foods.js';
+import foodLogsRouter from './routes/foodLogs.js';
+import goalsRouter from './routes/goals.js';
+import recipesRouter from './routes/recipes.js';
+import exercisesRouter from './routes/exercises.js';
+import workoutsRouter from './routes/workouts.js';
+import streaksRouter from './routes/streaks.js';
+import scheduleRouter from './routes/schedule.js';
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -30,7 +30,7 @@ const explicitOrigins = [
   'http://localhost:8080',  // Flutter web alt
   'http://127.0.0.1:3000',
   'http://127.0.0.1:8080',
-].filter(Boolean);
+].filter(Boolean) as string[];
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -38,7 +38,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 // In production, only allow explicit origins
 const corsOrigin = isProduction
   ? explicitOrigins
-  : (origin, callback) => {
+  : (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
       if (!origin) return callback(null, true); // Allow non-browser requests (e.g., curl, Postman)
       if (explicitOrigins.includes(origin)) return callback(null, true);
       if (/^http:\/\/localhost:\d+$/.test(origin)) return callback(null, true);

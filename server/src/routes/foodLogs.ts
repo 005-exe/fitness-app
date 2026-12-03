@@ -3,10 +3,10 @@
  */
 
 import { Router } from 'express';
-import { query, execute, queryOne } from '../config/db';
-import { validate } from '../middleware/validate';
+import { query, execute, queryOne } from '../config/db.js';
+import { validate } from '../middleware/validate.js';
 import { z } from 'zod';
-import { calculateMacros } from '../utils/macros';
+import { calculateMacros } from '../utils/macros.js';
 
 const router = Router();
 

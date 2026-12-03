@@ -467,3 +467,19 @@ User pinned the training-log direction in `.impeccable/surfaces/mobile-app-tabs.
 **MODIFIED — Flutter:** design tokens/theme, dashboard, streak hero, activity grid, nutrition/workout cards, food rows/sheet, recipes, workouts, profile, desktop rail, shared card/control/scaffold primitives, and smoke tests updated to the new labels/layout. No server/backend files touched.
 
 **VERIFIED:** `npx tsc --noEmit` clean in `mobile`; `flutter analyze` clean and `flutter test` all 11 passing in `fitness_app_flutter`. Visual capture on phone/browser is still the remaining manual demo check.
+
+---
+
+## Railway Deploy Build Fix — 2026-12-03 — DONE
+
+**Problem:** Railway (Railpack, root `server`) failed at `npm run build` (`tsc`), exit code 2, ~40 strict-mode errors. Root cause: dev script `tsx watch` never type-checks.
+
+**MODIFIED — server/src (13 files, no new deps/files):**
+- `config/db.ts` — `params?: unknown[]` → `any[]` (mysql2 `ExecuteValues`).
+- `index.ts` — typed CORS origin callback, `explicitOrigins as string[]`.
+- `middleware/errorHandler.ts`, `routes/exercises.ts`, `routes/foods.ts`, `routes/workouts.ts` — `as unknown as` casts for error/query types.
+- `routes/recipes.ts`, `routes/workouts.ts` — explicit `Record<string, any>` generics on `query`/`queryOne`; `sets` fields added to exercise row types.
+- `routes/streaks.ts` — cast for typed `pool.execute` result.
+- **All files** — `.js` extensions on relative imports (NodeNext requirement).
+
+**VERIFIED:** `cd server && npm run build` exits 0; `server/dist/` emitted. No `.env` or new packages touched. Next: retry Railway deploy.

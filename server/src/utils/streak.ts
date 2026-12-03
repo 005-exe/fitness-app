@@ -55,7 +55,7 @@
  * then walk backward from today.
  */
 
-import { query } from '../config/db';
+import { query } from '../config/db.js';
 
 export interface StreakResult {
   current_streak: number;

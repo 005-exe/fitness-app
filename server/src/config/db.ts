@@ -61,19 +61,19 @@ export async function testConnection(): Promise<void> {
 }
 
 /** Execute a query with parameters */
-export async function query<T>(sql: string, params?: unknown[]): Promise<T[]> {
+export async function query<T>(sql: string, params?: any[]): Promise<T[]> {
   const [rows] = await pool.execute(sql, params);
   return rows as T[];
 }
 
 /** Execute a query and return first row */
-export async function queryOne<T>(sql: string, params?: unknown[]): Promise<T | null> {
+export async function queryOne<T>(sql: string, params?: any[]): Promise<T | null> {
   const rows = await query<T>(sql, params);
   return rows[0] || null;
 }
 
 /** Execute an insert/update/delete and return affected rows / insertId */
-export async function execute(sql: string, params?: unknown[]): Promise<{ affectedRows: number; insertId: number }> {
+export async function execute(sql: string, params?: any[]): Promise<{ affectedRows: number; insertId: number }> {
   const [result] = await pool.execute(sql, params);
   return result as { affectedRows: number; insertId: number };
 }

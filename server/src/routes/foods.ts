@@ -3,8 +3,8 @@
  */
 
 import { Router } from 'express';
-import { query } from '../config/db';
-import { validate } from '../middleware/validate';
+import { query } from '../config/db.js';
+import { validate } from '../middleware/validate.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -27,7 +27,7 @@ const foodIdParams = z.object({
  */
 router.get('/', validate({ query: listFoodsQuery }), async (req, res, next) => {
   try {
-    const { search, category, limit, offset } = req.query as {
+    const { search, category, limit, offset } = req.query as unknown as {
       search?: string;
       category?: string;
       limit: number;

@@ -3,10 +3,10 @@
  */
 
 import { Router } from 'express';
-import { query, execute, queryOne } from '../config/db';
-import { validate } from '../middleware/validate';
+import { query, execute, queryOne } from '../config/db.js';
+import { validate } from '../middleware/validate.js';
 import { z } from 'zod';
-import { calculateRecipeMacros, calculatePerServingMacros } from '../utils/macros';
+import { calculateRecipeMacros, calculatePerServingMacros } from '../utils/macros.js';
 
 const router = Router();
 
@@ -64,7 +64,7 @@ router.get('/', async (req, res) => {
 
   sql += ' ORDER BY r.\`created_at\` DESC';
 
-  const recipes = await query(sql, params);
+  const recipes = await query<Record<string, any>>(sql, params);
 
   // Get ingredients for each recipe
   for (const recipe of recipes) {
@@ -121,16 +121,7 @@ router.get('/', async (req, res) => {
 router.get('/:id', validate({ params: recipeIdParams }), async (req, res) => {
   const { id } = req.params as { id: string };
 
-  const recipe = await queryOne<{
-    id: number;
-    name: string;
-    description: string | null;
-    servings: number;
-    instructions: string;
-    created_by: number;
-    created_at: string;
-    updated_at: string;
-  }>('SELECT * FROM `recipes` WHERE `id` = ?', [id]);
+  const recipe = await queryOne<Record<string, any>>('SELECT * FROM `recipes` WHERE `id` = ?', [id]);
 
   if (!recipe) {
     return res.status(404).json({ error: 'Recipe not found' });
