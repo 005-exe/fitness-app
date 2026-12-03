@@ -29,9 +29,8 @@ class RecipeCard extends StatelessWidget {
         onLongPress: onLongPress,
         child: AppCard(
           onTap: onTap,
-          color: selected ? AppColors.flameTint : null,
-          borderColor: selected ? AppColors.textPrimary : null,
-          borderWidth: selected ? 2 : 1,
+          color: selected ? AppColors.primaryTint : null,
+          borderColor: selected ? AppColors.primary : null,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -41,8 +40,7 @@ class RecipeCard extends StatelessWidget {
                   child: Icon(
                     selected ? Icons.check_circle : Icons.circle_outlined,
                     size: 24,
-                    color:
-                        selected ? AppColors.textPrimary : AppColors.textMuted,
+                    color: selected ? AppColors.primary : AppColors.textMuted,
                   ),
                 ),
               Expanded(
@@ -65,7 +63,7 @@ class RecipeCard extends StatelessWidget {
                           const Icon(
                             Icons.bookmark,
                             size: 20,
-                            color: AppColors.textPrimary,
+                            color: AppColors.primary,
                           ),
                       ],
                     ),

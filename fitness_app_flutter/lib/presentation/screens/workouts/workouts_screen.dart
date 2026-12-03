@@ -46,14 +46,16 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
 
   Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
+    // Resolve `ref` before awaiting so we never touch it after disposal.
+    final StorageService storage = _storage;
 
     List<Exercise> exercises = <Exercise>[];
     try {
       exercises = await ref.read(workoutRepositoryProvider).getExercises();
     } on Object catch (_) {}
 
-    final List<ScheduleDay> schedule = await loadSchedule(_storage);
-    final String start = await loadProgramStartDate(_storage);
+    final List<ScheduleDay> schedule = await loadSchedule(storage);
+    final String start = await loadProgramStartDate(storage);
 
     if (!mounted) return;
     setState(() {
@@ -409,20 +411,19 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
                         ? (constraints.maxWidth - 16) / 2
                         : constraints.maxWidth;
                     return Wrap(
-                      spacing: 16,
+                      spacing: 12,
                       runSpacing: 12,
+                      alignment: WrapAlignment.spaceBetween,
                       children: <Widget>[
                         for (int index = 0; index < _schedule.length; index++)
-                          SizedBox(
-                            width: itemWidth,
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: itemWidth),
                             child: ScheduleDayCard(
                               day: _schedule[index],
                               index: index,
                               isExpanded: _expandedIndex == index,
                               isCurrentDay: index == _currentDayIndex,
                               isSwapSource: _swapSourceIndex == index,
-                              currentDayLabel:
-                                  _schedule[_currentDayIndex].label,
                               onHeaderTap: () => _handleDayPress(index),
                               onHeaderLongPress: () =>
                                   setState(() => _swapSourceIndex = index),

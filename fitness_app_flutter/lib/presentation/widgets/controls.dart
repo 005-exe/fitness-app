@@ -26,45 +26,66 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool enabled = onPressed != null && !loading;
+    final Color fill = background ?? AppColors.primary;
+    final BorderRadius borderRadius = BorderRadius.circular(AppRadius.lg);
 
     return SizedBox(
       height: height,
       width: double.infinity,
       child: Material(
-        color: enabled
-            ? (background ?? AppColors.textPrimary)
-            : (background ?? AppColors.textPrimary).withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        color: enabled ? fill : AppColors.trackEmpty,
+        borderRadius: borderRadius,
         child: InkWell(
           onTap: enabled ? onPressed : null,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: Center(
-            child: loading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.textOnDark,
-                    ),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (icon != null) ...<Widget>[
-                        Icon(icon, size: 20, color: AppColors.textOnDark),
-                        const SizedBox(width: 8),
-                      ],
-                      Text(
-                        label,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textOnDark,
-                        ),
+          hoverColor: AppColors.textPrimary.withValues(alpha: 0.12),
+          focusColor: AppColors.textPrimary.withValues(alpha: 0.12),
+          borderRadius: borderRadius,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: borderRadius,
+              border: Border.all(
+                color: enabled ? fill : AppColors.border,
+              ),
+            ),
+            child: Center(
+              child: loading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.textOnDark,
                       ),
-                    ],
-                  ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (icon != null) ...<Widget>[
+                          Icon(
+                            icon,
+                            size: 20,
+                            color: enabled
+                                ? AppColors.textOnDark
+                                : AppColors.textMuted,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.control.copyWith(
+                              fontSize: 16,
+                              color: enabled
+                                  ? AppColors.textOnDark
+                                  : AppColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
           ),
         ),
       ),
@@ -87,43 +108,63 @@ class OutlineButton extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        width: double.infinity,
-        child: Material(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(color: AppColors.border),
+  Widget build(BuildContext context) {
+    final bool enabled = onPressed != null;
+    final BorderRadius borderRadius = BorderRadius.circular(AppRadius.lg);
+
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: borderRadius,
+        child: InkWell(
+          onTap: onPressed,
+          hoverColor: AppColors.surfaceElevated,
+          focusColor: AppColors.surfaceElevated,
+          borderRadius: borderRadius,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: borderRadius,
+              border: Border.all(
+                color: enabled ? AppColors.border : AppColors.gridLine,
               ),
-              child: Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (icon != null) ...<Widget>[
-                      Icon(icon, size: 20, color: AppColors.textPrimary),
-                      const SizedBox(width: 8),
-                    ],
-                    Text(
+            ),
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (icon != null) ...<Widget>[
+                    Icon(
+                      icon,
+                      size: 20,
+                      color: enabled
+                          ? AppColors.textPrimary
+                          : AppColors.textFaint,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
                       label,
-                      style: const TextStyle(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.control.copyWith(
                         fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: enabled
+                            ? AppColors.textPrimary
+                            : AppColors.textFaint,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Rounded progress track with a coloured fill (0..1).
@@ -156,7 +197,7 @@ class ProgressBar extends StatelessWidget {
       );
 }
 
-/// Circular +/- stepper used by the sets/reps and goals sheets.
+/// Bordered +/- stepper used by the sets/reps and goals sheets.
 class NumberStepper extends StatelessWidget {
   const NumberStepper({
     required this.value,
@@ -189,12 +230,9 @@ class NumberStepper extends StatelessWidget {
           onTap: () => onDecrement(value - 1),
         ),
         Container(
-          constraints: const BoxConstraints(minWidth: 70),
+          constraints: const BoxConstraints(minWidth: 76),
           alignment: Alignment.center,
-          child: Text(
-            '$value$suffix',
-            style: AppText.metric.copyWith(fontSize: 28),
-          ),
+          child: Text('$value$suffix', style: AppText.metric),
         ),
         _StepperButton(
           icon: Icons.add,
@@ -218,20 +256,28 @@ class _StepperButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: enabled ? onTap : null,
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceMuted,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Icon(
-            icon,
-            size: 24,
-            color: enabled ? AppColors.textPrimary : AppColors.textFaint,
+  Widget build(BuildContext context) => SizedBox(
+        width: 48,
+        height: 48,
+        child: Material(
+          color: AppColors.surfaceMuted,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            hoverColor: AppColors.surfaceElevated,
+            focusColor: AppColors.surfaceElevated,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Icon(
+                icon,
+                size: 24,
+                color: enabled ? AppColors.textPrimary : AppColors.textFaint,
+              ),
+            ),
           ),
         ),
       );
@@ -265,18 +311,14 @@ class EmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
+              style: AppText.sectionTitle,
             ),
             if (subtitle != null) ...<Widget>[
               const SizedBox(height: 6),
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: AppText.caption,
+                style: AppText.bodySmall,
               ),
             ],
             if (action != null) ...<Widget>[
@@ -288,7 +330,7 @@ class EmptyState extends StatelessWidget {
       );
 }
 
-/// Pulsing/grey placeholder block used by the loading skeletons.
+/// Placeholder block used by the loading skeletons.
 class SkeletonBox extends StatelessWidget {
   const SkeletonBox({
     this.height = 52,
@@ -315,7 +357,7 @@ class SkeletonBox extends StatelessWidget {
       );
 }
 
-/// Simple labelled text field matching the RN `modalInput` style.
+/// Labelled text field matching the shared panel and input system.
 class AppTextField extends StatelessWidget {
   const AppTextField({
     required this.controller,
@@ -340,7 +382,10 @@ class AppTextField extends StatelessWidget {
         keyboardType: keyboardType,
         maxLines: maxLines,
         autofocus: autofocus,
-        style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),
+        style: AppText.body.copyWith(
+          fontSize: 16,
+          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+        ),
         decoration: InputDecoration(hintText: hint, suffixIcon: suffix),
       );
 }

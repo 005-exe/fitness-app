@@ -22,6 +22,8 @@ import type { Recipe, RecipeIngredient, Food } from '../../src/types';
 import { today } from '../../src/utils/date';
 import { calculateRecipeMacros, calculatePerServingMacros, calculateMacros } from '../../src/utils/macros';
 import { useBreakpoint } from '../../src/design/useBreakpoint';
+import { colors } from '../../src/design/tokens';
+import { Interactive } from '../../src/design/Primitives';
 
 export default function RecipesScreen() {
   // --- Data state ---
@@ -380,21 +382,22 @@ export default function RecipesScreen() {
 
     if (selectingRecipes) {
       return (
-        <Pressable
+        <Interactive
           style={[
             styles.recipeCard,
             styles.recipeCardSelecting,
             isSelected && styles.recipeCardSelected,
-            item.is_saved && styles.recipeCardSaved,
           ]}
           onPress={() => toggleRecipeSelection(item.id)}
           onLongPress={() => handleRecipeLongPress(item)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: isSelected }}
         >
           <View style={styles.recipeCardSelectCheckbox}>
             <Ionicons
               name={isSelected ? 'checkbox' : 'checkbox-outline'}
               size={24}
-              color={isSelected ? '#F2F6F7' : '#A9BAC4'}
+              color={isSelected ? colors.primary : colors.textMuted}
             />
           </View>
           <View style={styles.recipeCardContent}>
@@ -402,7 +405,7 @@ export default function RecipesScreen() {
               <View style={styles.recipeCardTitleRow}>
                 <Text style={styles.recipeName}>{item.name}</Text>
                 {item.is_saved && (
-                  <Ionicons name="bookmark" size={20} color="#F2F6F7" style={styles.bookmarkIcon} />
+                  <Ionicons name="bookmark" size={20} color={colors.primary} style={styles.bookmarkIcon} />
                 )}
               </View>
               <Text style={styles.recipeServings}>
@@ -454,12 +457,12 @@ export default function RecipesScreen() {
               </View>
             </View>
           </View>
-        </Pressable>
+        </Interactive>
       );
     }
 
     return (
-      <TouchableOpacity
+      <Interactive
         style={[
           styles.recipeCard,
           item.is_saved && styles.recipeCardSaved,
@@ -467,13 +470,15 @@ export default function RecipesScreen() {
         ]}
         onPress={() => openModal(item)}
         onLongPress={() => handleRecipeLongPress(item)}
-        activeOpacity={0.8}
+        delayLongPress={450}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}. Open recipe. Long press to select.`}
       >
         <View style={styles.recipeCardHeader}>
           <View style={styles.recipeCardTitleRow}>
             <Text style={styles.recipeName}>{item.name}</Text>
             {item.is_saved && (
-              <Ionicons name="bookmark" size={20} color="#F2F6F7" style={styles.bookmarkIcon} />
+              <Ionicons name="bookmark" size={20} color={colors.primary} style={styles.bookmarkIcon} />
             )}
           </View>
           <Text style={styles.recipeServings}>
@@ -524,7 +529,7 @@ export default function RecipesScreen() {
             </Text>
           </View>
         </View>
-      </TouchableOpacity>
+      </Interactive>
     );
   };
 
@@ -548,8 +553,8 @@ export default function RecipesScreen() {
           <View style={[styles.modalContentWrapper, isDesktop && styles.modalContentDesktop]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{selectedRecipe.name}</Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#A9BAC4" />
+              <TouchableOpacity style={styles.modalCloseButton} onPress={() => setModalVisible(false)} accessibilityLabel="Close recipe">
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -804,7 +809,7 @@ export default function RecipesScreen() {
           <View style={[styles.modalContentWrapper, isDesktop && styles.modalContentDesktop]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Create Recipe</Text>
-              <TouchableOpacity onPress={() => {
+              <TouchableOpacity style={styles.modalCloseButton} accessibilityLabel="Close create recipe" onPress={() => {
                   setCreateModalVisible(false);
                   // Clean up food selection state on close
                   setCreateSelectingFoods(false);
@@ -954,7 +959,7 @@ export default function RecipesScreen() {
                             <Ionicons
                               name={isSelected ? 'checkbox' : 'checkbox-outline'}
                               size={24}
-                              color={isSelected ? '#F2F6F7' : '#A9BAC4'}
+                              color={isSelected ? colors.primary : colors.textMuted}
                               style={styles.foodResultCheckbox}
                             />
                           )}
@@ -1142,8 +1147,8 @@ export default function RecipesScreen() {
           <View style={[styles.modalContentWrapper, isDesktop && styles.modalContentDesktop]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Premade Recipes</Text>
-              <TouchableOpacity onPress={() => setPremadeModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#A9BAC4" />
+              <TouchableOpacity style={styles.modalCloseButton} onPress={() => setPremadeModalVisible(false)} accessibilityLabel="Close premade recipes">
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -1237,15 +1242,15 @@ export default function RecipesScreen() {
                 {selectedRecipeIds.size} selected
               </Text>
               <View style={styles.actionBarButtons}>
-                <TouchableOpacity style={styles.actionBarButton} onPress={handleSaveSelected}>
-                  <Text style={styles.actionBarButtonText} numberOfLines={1}>Save Selected</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionBarButton} onPress={handleLogSelected}>
-                  <Text style={styles.actionBarButtonTextPrimary} numberOfLines={1}>Log Selected</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionBarButton} onPress={handleCancelSelection}>
+                <Interactive style={styles.actionBarButton} onPress={handleSaveSelected} accessibilityRole="button">
+                  <Text style={styles.actionBarButtonText} numberOfLines={1}>Save</Text>
+                </Interactive>
+                <Interactive style={styles.actionBarButtonPrimary} hoverStyle={styles.primaryControlHover} onPress={handleLogSelected} accessibilityRole="button">
+                  <Text style={styles.actionBarButtonTextPrimary} numberOfLines={1}>Log</Text>
+                </Interactive>
+                <Interactive style={styles.actionBarButton} onPress={handleCancelSelection} accessibilityRole="button">
                   <Text style={styles.actionBarButtonText} numberOfLines={1}>Cancel</Text>
-                </TouchableOpacity>
+                </Interactive>
               </View>
             </View>
           )}
@@ -1253,9 +1258,13 @@ export default function RecipesScreen() {
           <View style={[styles.contentFrame, { maxWidth: contentWidth, paddingHorizontal: isDesktop ? pageGutter : 0 }]}>
           <View style={styles.listHeader}>
             <View style={styles.listHeaderRow}>
-              <Text style={styles.listHeaderTitle}>Recipes</Text>
-              <TouchableOpacity
+              <View style={styles.listHeaderCopy}>
+                <Text style={styles.listHeaderTitle}>Recipes</Text>
+                <Text style={styles.listHeaderSubtitle}>Saved meals with nutrition ready to log.</Text>
+              </View>
+              <Interactive
                 style={styles.headerAddButton}
+                hoverStyle={styles.primaryControlHover}
                 onPress={() => {
                   // Ensure mutual exclusivity: exit recipe selection mode
                   if (selectingRecipes) {
@@ -1264,17 +1273,22 @@ export default function RecipesScreen() {
                   }
                   setCreateModalVisible(true);
                 }}
+                accessibilityRole="button"
               >
-                <Text style={styles.headerAddButtonText}>+ Custom</Text>
-              </TouchableOpacity>
+                <Ionicons name="add" size={20} color={colors.textInverse} />
+                <Text style={styles.headerAddButtonText}>Custom</Text>
+              </Interactive>
             </View>
           </View>
 
           {/* Saved Recipes Section */}
           <View style={styles.listContent}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Saved Recipes</Text>
-              <TouchableOpacity
+              <View style={styles.sectionHeaderCopy}>
+                <Text style={styles.sectionTitle}>Saved recipes</Text>
+                <Text style={styles.sectionSupporting}>Per serving · hold to multi-select</Text>
+              </View>
+              <Interactive
                 style={styles.addCustomButton}
                 onPress={() => {
                   if (selectingRecipes) {
@@ -1283,15 +1297,17 @@ export default function RecipesScreen() {
                   }
                   setPremadeModalVisible(true);
                 }}
+                accessibilityRole="button"
               >
-                <Text style={styles.addCustomButtonText}>Premade Recipes</Text>
-              </TouchableOpacity>
+                <Ionicons name="library-outline" size={18} color={colors.primary} />
+                <Text style={styles.addCustomButtonText}>Premade</Text>
+              </Interactive>
             </View>
             {savedRecipes.length === 0 ? (
               <View style={styles.emptyState}>
-                <Ionicons name="bookmark-outline" size={48} color="#A9BAC4" />
+                <Ionicons name="bookmark-outline" size={40} color={colors.textMuted} />
                 <Text style={styles.emptyText}>No saved recipes</Text>
-                <Text style={styles.emptySubtext}>Tap "Add a custom recipe" or browse premade recipes</Text>
+                <Text style={styles.emptySubtext}>Create a custom recipe or browse the premade library.</Text>
               </View>
             ) : (
               <FlatList
@@ -1316,8 +1332,7 @@ export default function RecipesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#080B0F',
-    paddingTop: 16,
+    backgroundColor: colors.ground,
   },
   contentFrame: {
     flex: 1,
@@ -1343,20 +1358,37 @@ const styles = StyleSheet.create({
   skeletonCard: {
     height: 160,
     marginBottom: 12,
-    borderRadius: 16,
-    backgroundColor: '#2A3948',
+    borderRadius: 12,
+    backgroundColor: colors.gridLine,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   // List
   listHeader: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 20,
+  },
+  listHeaderCopy: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 12,
   },
   listHeaderTitle: {
-    fontSize: 28,
+    fontSize: 30,
+    lineHeight: 36,
     fontWeight: '700',
-    color: '#F2F6F7',
+    letterSpacing: -0.6,
+    color: colors.textPrimary,
+  },
+  listHeaderSubtitle: {
+    marginTop: 4,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textMuted,
   },
   listContent: {
-    padding: 16,
+    paddingHorizontal: 16,
     paddingBottom: 100,
   },
   emptyState: {
@@ -1378,21 +1410,16 @@ const styles = StyleSheet.create({
   },
   // Recipe card
   recipeCard: {
-    backgroundColor: '#111720',
-    borderRadius: 16,
-    padding: 14,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 16,
     marginBottom: 12,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
     borderWidth: 1,
-    borderColor: '#2A3948',
+    borderColor: colors.border,
   },
   recipeCardSaved: {
-    borderColor: '#F2F6F7',
-    borderWidth: 2,
+    borderColor: colors.border,
+    borderWidth: 1,
   },
   recipeCardHeader: {
     flexDirection: 'row',
@@ -1426,46 +1453,50 @@ const styles = StyleSheet.create({
   },
   macroRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
     marginBottom: 8,
     gap: 8,
   },
   macroItem: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flex: 1,
+    minWidth: 0,
   },
   macroValue: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
     color: '#F2F6F7',
   },
   macroLabel: {
-    fontSize: 11,
-    color: '#C2D0D8',
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   // Macro-specific value colors
   macroValueCalories: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
     color: '#FFB020',
   },
   macroValueProtein: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
     color: '#6BA8FF',
   },
   macroValueCarbs: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
     color: '#57E08A',
   },
   macroValueFat: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
     color: '#FFB020',
@@ -1558,8 +1589,16 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#F2F6F7',
+    color: colors.textPrimary,
     flex: 1,
+  },
+  modalCloseButton: {
+    width: 48,
+    height: 48,
+    margin: -8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
   },
   modalContent: {
     maxHeight: 500,
@@ -1744,10 +1783,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   footerLogButton: {
-    paddingVertical: 16,
-    backgroundColor: '#F2F6F7',
-    borderRadius: 12,
+    minHeight: 50,
+    paddingVertical: 14,
+    backgroundColor: colors.primary,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.primary,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   footerLogButtonText: {
     fontSize: 17,
@@ -1819,24 +1862,38 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionBarButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderRadius: 8,
-    backgroundColor: '#111720',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#2A3948',
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBarButtonPrimary: {
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: colors.primary,
+    borderWidth: 1,
+    borderColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionBarButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#F2F6F7',
+    color: colors.textPrimary,
   },
   actionBarButtonTextPrimary: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#F2F6F7',
+    color: colors.textInverse,
   },
   // List header with add button
   listHeaderRow: {
@@ -1845,24 +1902,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerAddButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#F2F6F7',
-    borderRadius: 8,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: colors.primary,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
   headerAddButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#080B0F',
+    color: colors.textInverse,
+  },
+  primaryControlHover: {
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primaryLight,
   },
   // Recipe card selecting state
   recipeCardSelecting: {
-    backgroundColor: '#241A0A',
+    backgroundColor: colors.surfaceElevated,
   },
   recipeCardSelected: {
-    borderColor: '#F2F6F7',
-    borderWidth: 2,
-    backgroundColor: '#241A0A',
+    borderColor: colors.primary,
+    borderWidth: 1,
+    backgroundColor: colors.primaryTint,
   },
   recipeCardSelectCheckbox: {
     padding: 8,
@@ -1901,7 +1969,14 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   stepperButton: {
-    padding: 8,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   stepperValue: {
     fontSize: 20,
@@ -1965,7 +2040,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#2A3948',
   },
   foodResultItemSelected: {
-    backgroundColor: '#241A0A',
+    backgroundColor: colors.primaryTint,
   },
   foodResultInfo: {
     flex: 1,
@@ -2081,7 +2156,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   ingredientQtyButton: {
-    padding: 6,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   ingredientQtyInput: {
     width: 60,
@@ -2182,35 +2263,45 @@ const styles = StyleSheet.create({
   },
   // Section header for saved recipes
   sectionHeader: {
+    minHeight: 56,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#111720',
-    borderBottomWidth: 1,
-    borderBottomColor: '#2A3948',
+    gap: 12,
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  sectionHeaderCopy: {
+    flex: 1,
+    minWidth: 0,
   },
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#F2F6F7',
+    fontSize: 18,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  sectionSupporting: {
+    marginTop: 2,
+    fontSize: 12,
+    color: colors.textMuted,
   },
   addCustomButton: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#111720',
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#2A3948',
+    borderColor: colors.border,
   },
   addCustomButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#C2D0D8',
+    color: colors.textPrimary,
   },
   // Premade recipe item (in modal)
   premadeRecipeItem: {
@@ -2307,6 +2398,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   premadeSaveButton: {
-    padding: 8,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
 });

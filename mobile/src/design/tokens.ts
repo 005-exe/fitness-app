@@ -22,6 +22,8 @@ export const colors = {
   surfaceElevated: '#161F2B',  // Sheet / modal panel
   gridLine: '#22303E',         // Hairline rules
   border: '#2A3948',           // Panel borders
+  borderStrong: '#3A4B5C',     // Hover / keyboard focus border
+  surfaceHover: '#161F2B',     // Interactive hover surface
 
   // Primary — signal lime (primary actions, active selection)
   primary: '#B8F24C',
@@ -85,31 +87,31 @@ const tabular = ['tabular-nums'] as const;
 
 export const typography = {
   displayLarge: {
-    fontSize: 52,
-    fontWeight: '700' as const,
-    lineHeight: 58,
-    letterSpacing: -1.5,
+    fontSize: 72,
+    fontWeight: '800' as const,
+    lineHeight: 76,
+    letterSpacing: -2.4,
     fontVariant: tabular,
   },
   displayMedium: {
-    fontSize: 40,
-    fontWeight: '700' as const,
-    lineHeight: 46,
-    letterSpacing: -1,
+    fontSize: 48,
+    fontWeight: '800' as const,
+    lineHeight: 52,
+    letterSpacing: -1.4,
     fontVariant: tabular,
   },
   displaySmall: {
     fontSize: 32,
-    fontWeight: '700' as const,
+    fontWeight: '800' as const,
     lineHeight: 38,
     letterSpacing: -0.8,
     fontVariant: tabular,
   },
   headlineLarge: {
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: '700' as const,
-    lineHeight: 36,
-    letterSpacing: -0.6,
+    lineHeight: 38,
+    letterSpacing: -0.7,
   },
   headlineMedium: {
     fontSize: 26,
@@ -125,13 +127,13 @@ export const typography = {
   },
   titleLarge: {
     fontSize: 20,
-    fontWeight: '700' as const,
+    fontWeight: '600' as const,
     lineHeight: 26,
     letterSpacing: -0.2,
   },
   titleMedium: {
     fontSize: 17,
-    fontWeight: '700' as const,
+    fontWeight: '600' as const,
     lineHeight: 23,
     letterSpacing: -0.1,
   },

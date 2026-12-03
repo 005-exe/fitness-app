@@ -5,14 +5,14 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/design_tokens.dart';
 
-/// White, hairline-bordered, softly shadowed card — the single card style
-/// used by the React Native app.
-class AppCard extends StatelessWidget {
+/// Flat, hairline-bordered panel with restrained hover/focus feedback.
+class AppCard extends StatefulWidget {
   const AppCard({
     required this.child,
     this.padding = const EdgeInsets.all(14),
     this.margin,
     this.onTap,
+    this.onLongPress,
     this.radius = AppRadius.card,
     this.color,
     this.borderColor,
@@ -24,42 +24,67 @@ class AppCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry? margin;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final double radius;
   final Color? color;
   final Color? borderColor;
   final double borderWidth;
 
   @override
+  State<AppCard> createState() => _AppCardState();
+}
+
+class _AppCardState extends State<AppCard> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  void _setHighlighted({bool? hovered, bool? focused}) {
+    final bool nextHovered = hovered ?? _hovered;
+    final bool nextFocused = focused ?? _focused;
+    if (nextHovered == _hovered && nextFocused == _focused) return;
+    setState(() {
+      _hovered = nextHovered;
+      _focused = nextFocused;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final BoxDecoration decoration = BoxDecoration(
-      color: color ?? AppColors.surface,
-      borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
-        color: borderColor ?? AppColors.border,
-        width: borderWidth,
-      ),
-      boxShadow: <BoxShadow>[
-        BoxShadow(
-          color: AppColors.textPrimary.withValues(alpha: 0.05),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
+    final bool interactive = widget.onTap != null || widget.onLongPress != null;
+    final bool highlighted = _hovered || _focused;
+    final Color baseColor = widget.color ?? AppColors.surface;
+    final Color resolvedColor = highlighted && widget.color == null
+        ? AppColors.surfaceElevated
+        : baseColor;
+    final Color resolvedBorder = widget.borderColor ??
+        (highlighted ? AppColors.textFaint : AppColors.border);
+    final BorderRadius borderRadius = BorderRadius.circular(widget.radius);
+    final Widget content = Padding(padding: widget.padding, child: widget.child);
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      margin: widget.margin,
+      decoration: BoxDecoration(
+        color: resolvedColor,
+        borderRadius: borderRadius,
+        border: Border.all(
+          color: resolvedBorder,
+          width: widget.borderWidth,
         ),
-      ],
-    );
-
-    final Widget content = Padding(padding: padding, child: child);
-
-    return Container(
-      margin: margin,
-      decoration: decoration,
-      child: onTap == null
+      ),
+      child: !interactive
           ? content
           : Material(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(radius),
+              borderRadius: borderRadius,
               child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(radius),
+                onTap: widget.onTap,
+                onLongPress: widget.onLongPress,
+                onHover: (bool value) => _setHighlighted(hovered: value),
+                onFocusChange: (bool value) => _setHighlighted(focused: value),
+                hoverColor: AppColors.surfaceElevated.withValues(alpha: 0.35),
+                focusColor: AppColors.surfaceElevated.withValues(alpha: 0.35),
+                borderRadius: borderRadius,
                 child: content,
               ),
             ),
@@ -103,14 +128,14 @@ class SectionHeader extends StatelessWidget {
       );
 }
 
-/// Small rounded label used for pills/badges.
+/// Small bordered label used for statuses and compact metadata.
 class AppBadge extends StatelessWidget {
   const AppBadge({
     required this.label,
     required this.color,
     this.background,
     this.fontSize = 11,
-    this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
     super.key,
   });
 
@@ -121,21 +146,25 @@ class AppBadge extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          color: background ?? color,
-          borderRadius: BorderRadius.circular(AppRadius.md),
+  Widget build(BuildContext context) {
+    final Color resolvedBackground = background ?? color;
+    final bool darkText = background == null || background == color;
+
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: resolvedBackground,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: color),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+          color: darkText ? AppColors.textOnDark : color,
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: fontSize,
-            fontWeight: FontWeight.w700,
-            color: color == background
-                ? AppColors.textPrimary
-                : AppColors.textOnDark,
-          ),
-        ),
-      );
+      ),
+    );
+  }
 }

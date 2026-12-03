@@ -54,11 +54,16 @@ class DesktopRail extends StatelessWidget {
           child: Row(
             children: <Widget>[
               Container(
-                width: 12,
-                height: 32,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                ),
+                child: const Icon(
+                  Icons.fitness_center,
+                  size: 22,
+                  color: AppColors.textOnDark,
                 ),
               ),
               const SizedBox(width: 12),

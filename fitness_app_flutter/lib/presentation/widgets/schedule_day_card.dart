@@ -14,7 +14,6 @@ class ScheduleDayCard extends StatelessWidget {
     required this.isExpanded,
     required this.isCurrentDay,
     required this.isSwapSource,
-    required this.currentDayLabel,
     required this.onHeaderTap,
     required this.onHeaderLongPress,
     required this.onToggleDayType,
@@ -31,7 +30,6 @@ class ScheduleDayCard extends StatelessWidget {
   final bool isExpanded;
   final bool isCurrentDay;
   final bool isSwapSource;
-  final String currentDayLabel;
   final VoidCallback onHeaderTap;
   final VoidCallback onHeaderLongPress;
   final VoidCallback onToggleDayType;
@@ -100,18 +98,6 @@ class ScheduleDayCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.5,
                             color: AppColors.textSecondary,
-                          ),
-                        ),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Text(
-                          currentDayLabel,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textFaint,
                           ),
                         ),
                       ),

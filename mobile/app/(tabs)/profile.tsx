@@ -5,17 +5,74 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   Alert,
   TextInput,
   Switch,
   Keyboard,
 } from 'react-native';
+import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { safeGetItem, safeSetItem } from '../../src/utils/storage';
 import { workoutApi } from '../../src/services/api';
 import { colors, spacing, typography, shape, components } from '../../src/design/tokens';
+import { useBreakpoint } from '../../src/design/useBreakpoint';
+
+type HoverPressableProps = Omit<PressableProps, 'style'> & {
+  style?: StyleProp<ViewStyle>;
+  hoverStyle?: StyleProp<ViewStyle>;
+  focusStyle?: StyleProp<ViewStyle>;
+  pressedStyle?: StyleProp<ViewStyle>;
+};
+
+function HoverPressable({
+  style,
+  hoverStyle,
+  focusStyle,
+  pressedStyle,
+  onHoverIn,
+  onHoverOut,
+  onFocus,
+  onBlur,
+  android_ripple = { color: colors.gridLine },
+  ...props
+}: HoverPressableProps) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      {...props}
+      android_ripple={android_ripple}
+      onHoverIn={(event) => {
+        setHovered(true);
+        onHoverIn?.(event);
+      }}
+      onHoverOut={(event) => {
+        setHovered(false);
+        onHoverOut?.(event);
+      }}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
+      style={({ pressed }) => [
+        style,
+        hovered && !props.disabled && hoverStyle,
+        focused && styles.controlFocused,
+        focused && focusStyle,
+        pressed && styles.controlPressed,
+        pressed && pressedStyle,
+      ]}
+    />
+  );
+}
 
 // Storage keys
 const STORAGE_KEYS = {
@@ -36,10 +93,12 @@ export default function ProfileScreen() {
   const [weightHistory, setWeightHistory] = useState<WeightEntry[]>([]);
   const [currentWeight, setCurrentWeight] = useState<string>('');
   const [weightInput, setWeightInput] = useState<string>('');
+  const [weightInputFocused, setWeightInputFocused] = useState(false);
   const [isMetric, setIsMetric] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [totalWorkouts, setTotalWorkouts] = useState<number | null>(null);
   const [appVersion, setAppVersion] = useState<string>('');
+  const { isDesktop, contentWidth, pageGutter } = useBreakpoint();
 
   // --- Data fetching ---
   const fetchAll = useCallback(async () => {
@@ -187,7 +246,7 @@ export default function ProfileScreen() {
     const recentHistory = weightHistory.slice(0, 7); // Show last 7 entries
 
     return (
-      <View style={styles.section}>
+      <View style={[styles.section, isDesktop ? styles.sectionDesktop : { paddingHorizontal: pageGutter }]}>
         <Text style={styles.sectionTitle}>Weight Tracking</Text>
         <View style={styles.card}>
           {/* Current weight display + input */}
@@ -200,26 +259,34 @@ export default function ProfileScreen() {
             </View>
             <View style={styles.inputGroup}>
               <TextInput
-                style={styles.weightInput}
+                style={[styles.weightInput, weightInputFocused && styles.weightInputFocused]}
                 value={weightInput}
                 onChangeText={setWeightInput}
                 placeholder={isMetric ? 'Enter kg' : 'Enter lbs'}
                 keyboardType="decimal-pad"
-                placeholderTextColor={colors.textSecondary}
+                placeholderTextColor={colors.textMuted}
+                selectionColor={colors.primary}
+                onFocus={() => setWeightInputFocused(true)}
+                onBlur={() => setWeightInputFocused(false)}
+                accessibilityLabel={isMetric ? 'Weight in kilograms' : 'Weight in pounds'}
               />
-              <TouchableOpacity style={styles.logButton} onPress={handleLogWeight}>
+              <HoverPressable
+                style={styles.logButton}
+                hoverStyle={styles.primaryButtonHover}
+                onPress={handleLogWeight}
+              >
                 <Text style={styles.logButtonText}>Log</Text>
-              </TouchableOpacity>
+              </HoverPressable>
             </View>
           </View>
 
           {/* Recent history */}
           {recentHistory.length > 0 && (
             <View style={styles.historyContainer}>
-              <Text style={styles.historyTitle}>Recent (30 days)</Text>
+              <Text style={styles.historyTitle}>Recent entries · last 30 days</Text>
               <View style={styles.historyList}>
                 {recentHistory.map((entry, index) => (
-                  <View key={entry.date} style={styles.historyItem}>
+                  <View key={entry.date} style={[styles.historyItem, index > 0 && styles.historyItemBorder]}>
                     <Text style={styles.historyDate}>{formatDate(entry.date)}</Text>
                     <Text style={styles.historyWeight}>{formatWeightShort(entry.weight)}</Text>
                   </View>
@@ -233,7 +300,7 @@ export default function ProfileScreen() {
   };
 
   const renderSettings = () => (
-    <View style={styles.section}>
+    <View style={[styles.section, isDesktop ? styles.sectionDesktop : { paddingHorizontal: pageGutter }]}>
       <Text style={styles.sectionTitle}>Settings</Text>
       <View style={styles.card}>
         {/* Units toggle */}
@@ -248,7 +315,10 @@ export default function ProfileScreen() {
             value={isMetric}
             onValueChange={handleUnitsToggle}
             trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor={isMetric ? colors.primary : colors.textSecondary}
+            thumbColor={isMetric ? colors.ground : colors.textSecondary}
+            ios_backgroundColor={colors.border}
+            hitSlop={8}
+            accessibilityLabel="Use metric units"
           />
         </View>
 
@@ -266,7 +336,10 @@ export default function ProfileScreen() {
             value={reducedMotion}
             onValueChange={handleReducedMotionToggle}
             trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor={reducedMotion ? colors.primary : colors.textSecondary}
+            thumbColor={reducedMotion ? colors.ground : colors.textSecondary}
+            ios_backgroundColor={colors.border}
+            hitSlop={8}
+            accessibilityLabel="Reduce motion"
           />
         </View>
       </View>
@@ -274,7 +347,7 @@ export default function ProfileScreen() {
   );
 
   const renderAbout = () => (
-    <View style={styles.section}>
+    <View style={[styles.section, isDesktop ? styles.sectionDesktop : { paddingHorizontal: pageGutter }]}>
       <Text style={styles.sectionTitle}>About</Text>
       <View style={styles.card}>
         <View style={styles.aboutRow}>
@@ -293,16 +366,20 @@ export default function ProfileScreen() {
   );
 
   const renderResetSchedule = () => (
-    <View style={styles.section}>
+    <View style={[styles.section, isDesktop ? styles.sectionDesktop : { paddingHorizontal: pageGutter }]}>
       <Text style={styles.sectionTitle}>Schedule</Text>
       <View style={styles.card}>
         <Text style={styles.resetDescription}>
           Restore the premade 7-day schedule (Push / Legs / Pull + 4 Rest Days).
-          This removes any custom days you've added.
+          This removes any custom days you&apos;ve added.
         </Text>
-        <TouchableOpacity style={styles.resetButton} onPress={handleResetSchedule}>
+        <HoverPressable
+          style={styles.resetButton}
+          hoverStyle={styles.controlHover}
+          onPress={handleResetSchedule}
+        >
           <Text style={styles.resetButtonText}>Reset Schedule to Default</Text>
-        </TouchableOpacity>
+        </HoverPressable>
       </View>
     </View>
   );
@@ -313,16 +390,41 @@ export default function ProfileScreen() {
       {loading ? (
         renderLoadingSkeleton()
       ) : (
-        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          <View style={styles.profileHeader}>
-            <Text style={styles.profileTitle}>PROFILE</Text>
-            <Text style={styles.profileSubtitle}>Track weight, preferences, and stats</Text>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={[styles.profileHeader, { maxWidth: contentWidth, paddingHorizontal: pageGutter }]}>
+            <Text style={styles.profileTitle}>Profile</Text>
+            <Text style={styles.profileSubtitle}>Track weight, preferences, and training stats</Text>
           </View>
-          <View style={styles.contentFrame}>
-            {renderWeightTracking()}
-            {renderSettings()}
-            {renderAbout()}
-            {renderResetSchedule()}
+          <View
+            style={[
+              styles.contentFrame,
+              { maxWidth: contentWidth },
+              isDesktop && [styles.contentFrameDesktop, { paddingHorizontal: pageGutter }],
+            ]}
+          >
+            {isDesktop ? (
+              <>
+                <View style={styles.desktopColumn}>
+                  {renderWeightTracking()}
+                  {renderAbout()}
+                </View>
+                <View style={styles.desktopColumn}>
+                  {renderSettings()}
+                  {renderResetSchedule()}
+                </View>
+              </>
+            ) : (
+              <>
+                {renderWeightTracking()}
+                {renderSettings()}
+                {renderAbout()}
+                {renderResetSchedule()}
+              </>
+            )}
           </View>
         </ScrollView>
       )}
@@ -331,10 +433,24 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  controlFocused: {
+    borderColor: colors.primary,
+  },
+  controlPressed: {
+    opacity: 0.72,
+  },
+  controlHover: {
+    backgroundColor: colors.surfaceElevated,
+    borderColor: '#3A4B5C',
+  },
+  primaryButtonHover: {
+    backgroundColor: colors.primary,
+    borderColor: '#3A4B5C',
+  },
   container: {
     flex: 1,
     backgroundColor: colors.ground,
-    paddingTop: 16,
+    paddingTop: 8,
   },
   scrollView: {
     flex: 1,
@@ -344,28 +460,37 @@ const styles = StyleSheet.create({
   },
   contentFrame: {
     width: '100%',
-    maxWidth: 720,
     alignSelf: 'center',
+  },
+  contentFrameDesktop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 24,
+  },
+  desktopColumn: {
+    flex: 1,
+    minWidth: 0,
   },
   profileHeader: {
     width: '100%',
-    maxWidth: 720,
     alignSelf: 'center',
-    paddingHorizontal: spacing.gutter,
-    paddingBottom: 16,
+    paddingTop: 8,
+    paddingBottom: 24,
   },
   profileTitle: {
-    fontSize: 28,
-    fontWeight: '800',
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '700',
     color: colors.textPrimary,
     letterSpacing: -0.5,
   },
   profileSubtitle: {
     fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
     color: colors.textSecondary,
     marginTop: 4,
   },
-  // Skeleton loading
   skeletonContainer: {
     flex: 1,
     padding: spacing.md,
@@ -374,33 +499,40 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   skeletonRow: {
-    height: 56,
-    marginBottom: 12,
+    height: 96,
+    marginBottom: 16,
     borderRadius: shape.radius.card,
     backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.gridLine,
   },
-  // Sections
   section: {
-    paddingHorizontal: spacing.gutter,
-    marginBottom: spacing.lg,
+    width: '100%',
+    marginBottom: 24,
+  },
+  sectionDesktop: {
+    paddingHorizontal: 0,
   },
   sectionTitle: {
     ...typography.titleMedium,
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '600',
     color: colors.textPrimary,
-    marginBottom: spacing.md,
+    marginBottom: 12,
   },
-  // Card
   card: {
     ...components.card,
+    padding: 16,
+    shadowOpacity: 0,
+    elevation: 0,
   },
-  // Weight tracking
   weightInputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    gap: spacing.md,
-    marginBottom: spacing.lg,
     flexWrap: 'wrap',
+    gap: 16,
   },
   weightDisplay: {
     flex: 1,
@@ -408,117 +540,155 @@ const styles = StyleSheet.create({
   },
   weightLabel: {
     ...typography.labelSmall,
+    fontWeight: '600',
     color: colors.textSecondary,
-    marginBottom: 2,
+    marginBottom: 4,
   },
   weightValue: {
-    ...typography.headlineSmall,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '700',
+    letterSpacing: -0.4,
     color: colors.textPrimary,
     fontVariant: ['tabular-nums'],
   },
   inputGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: 8,
     flex: 1,
+    flexBasis: 200,
     minWidth: 200,
   },
   weightInput: {
     ...components.input,
     flex: 1,
-    minWidth: 100,
-    height: 44,
+    minWidth: 0,
+    height: 48,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+  },
+  weightInputFocused: {
+    borderColor: colors.primary,
   },
   logButton: {
     ...components.button.primary,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    minHeight: 44,
+    minWidth: 68,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
   logButtonText: {
     ...typography.labelLarge,
     color: colors.textInverse,
   },
   historyContainer: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
+    marginTop: 24,
+    paddingTop: 16,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
   historyTitle: {
     ...typography.labelMedium,
     color: colors.textSecondary,
-    marginBottom: spacing.sm,
+    marginBottom: 8,
   },
   historyList: {
-    gap: spacing.xs,
+    gap: 0,
   },
   historyItem: {
+    minHeight: 44,
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
+    gap: 16,
+    paddingVertical: 10,
+  },
+  historyItemBorder: {
+    borderTopWidth: 1,
+    borderTopColor: colors.gridLine,
   },
   historyDate: {
     ...typography.bodyMedium,
+    flex: 1,
     color: colors.textSecondary,
   },
   historyWeight: {
-    ...typography.bodyMedium,
+    ...typography.bodyLarge,
+    minWidth: 92,
+    textAlign: 'right',
+    fontWeight: '600',
     color: colors.textPrimary,
     fontVariant: ['tabular-nums'],
   },
-  // Settings
   settingRow: {
+    minHeight: 72,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.md,
+    gap: 16,
+    paddingVertical: 12,
   },
   settingInfo: {
     flex: 1,
+    minWidth: 0,
   },
   settingTitle: {
     ...typography.bodyLarge,
+    fontWeight: '600',
     color: colors.textPrimary,
   },
   settingDescription: {
-    ...typography.bodySmall,
+    ...typography.bodyMedium,
+    fontSize: 14,
     color: colors.textSecondary,
-    marginTop: 2,
+    marginTop: 4,
   },
   divider: {
     height: 1,
-    backgroundColor: colors.border,
-    marginHorizontal: -spacing.md,
+    backgroundColor: colors.gridLine,
+    marginHorizontal: -16,
   },
-  // About
   aboutRow: {
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.md,
+    gap: 16,
+    paddingVertical: 12,
   },
   aboutLabel: {
     ...typography.bodyLarge,
+    flex: 1,
     color: colors.textSecondary,
   },
   aboutValue: {
     ...typography.bodyLarge,
+    minWidth: 64,
+    textAlign: 'right',
+    fontWeight: '600',
     color: colors.textPrimary,
     fontVariant: ['tabular-nums'],
   },
-  // Reset Schedule
   resetDescription: {
     ...typography.bodyMedium,
     color: colors.textSecondary,
-    marginBottom: spacing.md,
-    lineHeight: 20,
+    marginBottom: 16,
+    lineHeight: 22,
   },
   resetButton: {
     ...components.button.secondary,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   resetButtonText: {
     ...typography.labelLarge,
     color: colors.textPrimary,
+    textAlign: 'center',
   },
 });

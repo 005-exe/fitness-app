@@ -5,11 +5,11 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Modal,
-  TouchableOpacity,
+  Pressable,
   Keyboard,
   Alert,
 } from 'react-native';
+import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
@@ -24,6 +24,62 @@ import {
 } from '../../src/components/WorkoutScheduleModals';
 import { safeGetItem, safeSetItem } from '../../src/utils/storage';
 import { useBreakpoint } from '../../src/design/useBreakpoint';
+import { colors } from '../../src/design/tokens';
+
+type HoverPressableProps = Omit<PressableProps, 'style'> & {
+  style?: StyleProp<ViewStyle>;
+  hoverStyle?: StyleProp<ViewStyle>;
+  focusStyle?: StyleProp<ViewStyle>;
+  pressedStyle?: StyleProp<ViewStyle>;
+};
+
+function HoverPressable({
+  style,
+  hoverStyle,
+  focusStyle,
+  pressedStyle,
+  onHoverIn,
+  onHoverOut,
+  onFocus,
+  onBlur,
+  android_ripple = { color: colors.gridLine },
+  ...props
+}: HoverPressableProps) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      {...props}
+      android_ripple={android_ripple}
+      onHoverIn={(event) => {
+        setHovered(true);
+        onHoverIn?.(event);
+      }}
+      onHoverOut={(event) => {
+        setHovered(false);
+        onHoverOut?.(event);
+      }}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
+      style={({ pressed }) => [
+        style,
+        hovered && !props.disabled && hoverStyle,
+        focused && styles.controlFocused,
+        focused && focusStyle,
+        pressed && styles.controlPressed,
+        pressed && pressedStyle,
+      ]}
+    />
+  );
+}
 
 export default function WorkoutsScreen() {
   // --- Data state ---
@@ -112,7 +168,7 @@ export default function WorkoutsScreen() {
   const [sheetDayIndex, setSheetDayIndex] = useState<number | null>(null);
   const [sheetExerciseIndex, setSheetExerciseIndex] = useState<number | null>(null);
   const todayStr = today();
-  const { isDesktop, contentWidth } = useBreakpoint();
+  const { isDesktop, contentWidth, pageGutter } = useBreakpoint();
 
   // --- Schedule sanitization on mount: enforce exactly 7 days (Day 1–Day 7) ---
   // Also ensure workout days (Push/Legs/Pull) have premade exercises; if file-backed
@@ -447,72 +503,120 @@ export default function WorkoutsScreen() {
     </View>
   );
 
+  const renderExerciseRow = (day: ScheduleDay, dayIndex: number, ex: ScheduleExercise, exIdx: number) => {
+    const setsReps = day.isRestDay
+      ? ex.repsDisplay || `${ex.sets} × ${ex.reps}`
+      : `${ex.sets} × ${ex.repsDisplay || ex.reps}`;
+
+    return (
+      <View
+        key={`${ex.exerciseId}-${exIdx}`}
+        style={[styles.exerciseRow, exIdx === day.exercises.length - 1 && styles.exerciseRowLast]}
+      >
+        <View style={styles.exerciseSummaryRow}>
+          <View style={styles.exerciseInfo}>
+            <Text style={styles.exerciseName} numberOfLines={2} ellipsizeMode="tail">
+              {ex.name}
+            </Text>
+            <View style={styles.exerciseMeta}>
+              {ex.muscleGroup && (
+                <Text style={styles.exerciseMetaText}>
+                  {ex.muscleGroup.charAt(0).toUpperCase() + ex.muscleGroup.slice(1)}
+                </Text>
+              )}
+              {ex.equipment && <Text style={styles.exerciseMetaText}>{ex.equipment}</Text>}
+            </View>
+          </View>
+          <Text style={styles.setsRepsBadge}>{setsReps}</Text>
+        </View>
+        <View style={styles.exerciseActions}>
+          <HoverPressable
+            style={styles.actionIcon}
+            hoverStyle={styles.controlHover}
+            onPress={() => editExerciseSetsReps(dayIndex, exIdx)}
+            accessibilityLabel={`Edit sets and reps for ${ex.name}`}
+          >
+            <Ionicons name="create-outline" size={20} color={colors.textPrimary} />
+          </HoverPressable>
+          <HoverPressable
+            style={styles.actionIcon}
+            hoverStyle={styles.controlHover}
+            onPress={() => removeExerciseFromDay(dayIndex, exIdx)}
+            accessibilityLabel={`Remove ${ex.name}`}
+          >
+            <Ionicons name="trash-outline" size={20} color={colors.destructive} />
+          </HoverPressable>
+        </View>
+      </View>
+    );
+  };
+
   const renderDayCard = ({ item, index }: { item: ScheduleDay; index: number }) => {
     const isExpanded = expandedDayIndex === index;
     const exerciseCount = item.exercises.length;
     const isSwapSource = swapSourceIndex === index;
     const isCurrentDay = index === currentDayIndex;
-
-    // Determine dot color: green for workout days, blue for rest days
-    const dotColor = item.isRestDay ? '#6BA8FF' : '#57E08A';
+    const statusColor = item.isRestDay ? colors.restDay : colors.primaryCompleted;
 
     return (
       <View
         key={index}
         style={[
           styles.dayCard,
-          isExpanded && styles.dayCardExpanded,
-          item.isRestDay && styles.dayCardRest,
+          isCurrentDay && { borderColor: statusColor },
           isSwapSource && styles.dayCardSwapSource,
           isDesktop && styles.dayCardDesktop,
         ]}
       >
-        {/* Day Header - only this row handles press/long-press for expand/swap */}
-        <TouchableOpacity
+        {/* Only this header handles expand and the existing long-press swap action. */}
+        <HoverPressable
           style={styles.dayCardHeader}
+          hoverStyle={styles.controlHover}
           onPress={() => handleDayPress(index)}
           onLongPress={() => handleDayLongPress(index)}
-          activeOpacity={0.8}
+          accessibilityState={{ expanded: isExpanded }}
+          accessibilityLabel={`${item.label}, ${item.focus}. ${isExpanded ? 'Collapse' : 'Expand'} day. Long press to swap.`}
         >
-          <View style={styles.dayCardLeft}>
-            <View
-              style={[
-                styles.dayColorDot,
-                { backgroundColor: dotColor },
-                item.isRestDay && styles.dayColorDotRest,
-              ]}
-            />
-            <View style={styles.dayInfo}>
-              <Text style={styles.dayLabel}>{item.label}</Text>
+          <View style={[styles.dayNumberBox, isCurrentDay && { borderColor: statusColor }]}>
+            <Text style={[styles.dayNumber, isCurrentDay && { color: statusColor }]}>{index + 1}</Text>
+          </View>
+          <View style={styles.dayInfo}>
+            <Text style={styles.dayLabel}>{item.label}</Text>
+            <View style={styles.dayStatusLine}>
+              <View style={[styles.dayColorDot, { backgroundColor: statusColor }]} />
+              <Text style={[styles.dayFocus, { color: statusColor }]} numberOfLines={1}>
+                {item.focus}
+              </Text>
+              <Text style={styles.exerciseCount} numberOfLines={1}>
+                {item.isRestDay
+                  ? exerciseCount > 0
+                    ? `${exerciseCount} ${exerciseCount === 1 ? 'activity' : 'activities'}`
+                    : 'Recovery'
+                  : `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'}`}
+              </Text>
             </View>
           </View>
           <View style={styles.dayCardRight}>
-            <Text style={[styles.dayFocus, { color: dotColor }]}>{item.focus}</Text>
-            {!item.isRestDay && exerciseCount > 0 && (
-              <Text style={styles.exerciseCount}>{exerciseCount} exercise{exerciseCount > 1 ? 's' : ''}</Text>
-            )}
-            {!isCurrentDay && (
-              <Text style={styles.notCurrentDayBadge}>{item.label}</Text>
-            )}
+            {isCurrentDay && <Text style={[styles.todayBadge, { color: statusColor }]}>Today</Text>}
             <Ionicons
               name={isExpanded ? 'chevron-up' : 'chevron-down'}
-              size={22}
-              style={styles.chevron}
+              size={20}
+              color={colors.textSecondary}
             />
           </View>
-        </TouchableOpacity>
+        </HoverPressable>
 
-        {/* Expanded Content */}
         {isExpanded && (
           <View style={styles.expandedContent}>
-            {/* Rest/Training Day Toggle */}
             <View style={styles.dayTypeToggle}>
-              <TouchableOpacity
+              <HoverPressable
                 style={[
                   styles.dayTypeToggleOption,
                   !item.isRestDay && styles.dayTypeToggleOptionActive,
                 ]}
+                hoverStyle={!item.isRestDay ? styles.selectedControlHover : styles.controlHover}
                 onPress={() => toggleDayType(index)}
+                accessibilityState={{ selected: !item.isRestDay }}
               >
                 <Text
                   style={[
@@ -522,13 +626,15 @@ export default function WorkoutsScreen() {
                 >
                   Training Day
                 </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </HoverPressable>
+              <HoverPressable
                 style={[
                   styles.dayTypeToggleOption,
-                  item.isRestDay && styles.dayTypeToggleOptionActive,
+                  item.isRestDay && styles.dayTypeToggleOptionRestActive,
                 ]}
+                hoverStyle={item.isRestDay ? styles.selectedControlHover : styles.controlHover}
                 onPress={() => toggleDayType(index)}
+                accessibilityState={{ selected: item.isRestDay }}
               >
                 <Text
                   style={[
@@ -538,183 +644,109 @@ export default function WorkoutsScreen() {
                 >
                   Rest Day
                 </Text>
-              </TouchableOpacity>
+              </HoverPressable>
             </View>
 
             {item.isRestDay ? (
-              // Rest day content — show added light activities
               <View style={styles.restDayContent}>
                 {item.exercises.length > 0 && (
                   <View style={styles.exerciseList}>
-                    {item.exercises.map((ex, exIdx) => (
-                      <View
-                        key={`${ex.exerciseId}-${exIdx}`}
-                        style={[
-                          styles.exerciseRow,
-                          {
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 8,
-                            width: '100%',
-                            alignSelf: 'stretch',
-                          },
-                        ]}
-                      >
-                        <View style={[styles.exerciseInfo, { flex: 1, width: '100%' }]}>
-                          <Text
-                            style={[
-                              styles.exerciseName,
-                              { flex: 1, fontSize: 15, fontWeight: '600' },
-                            ]}
-                            numberOfLines={1}
-                            ellipsizeMode="tail"
-                          >
-                            {ex.name}
-                          </Text>
-                          <View style={styles.exerciseMeta}>
-                            {ex.muscleGroup && (
-                              <Text style={styles.exerciseMetaText}>
-                                {ex.muscleGroup.charAt(0).toUpperCase() + ex.muscleGroup.slice(1)}
-                              </Text>
-                            )}
-                            {ex.equipment && (
-                              <Text style={styles.exerciseMetaText}>{ex.equipment}</Text>
-                            )}
-                          </View>
-                        </View>
-                        <View style={styles.exerciseActions}>
-                          <Text style={styles.setsRepsBadge}>
-                            {ex.repsDisplay || `${ex.sets} × ${ex.reps}`}
-                          </Text>
-                          <TouchableOpacity
-                            style={styles.actionIcon}
-                            onPress={() => editExerciseSetsReps(index, exIdx)}
-                          >
-                            <Ionicons name="create-outline" size={20} color="#F2F6F7" />
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={styles.actionIcon}
-                            onPress={() => removeExerciseFromDay(index, exIdx)}
-                          >
-                            <Ionicons name="trash-outline" size={20} color="#FF6B5E" />
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    ))}
+                    {item.exercises.map((ex, exIdx) => renderExerciseRow(item, index, ex, exIdx))}
                   </View>
                 )}
                 <Text style={styles.restDayNote}>
                   {item.exercises.length > 0
-                    ? 'Rest day — tap + to add more light activity'
-                    : 'Rest day — tap + to add light activity'}
+                    ? 'Light activity keeps this recovery day flexible.'
+                    : 'Recovery is scheduled. Add light activity if you move today.'}
                 </Text>
-                <TouchableOpacity
+                <HoverPressable
                   style={styles.addButton}
+                  hoverStyle={styles.primaryButtonHover}
                   onPress={() => openPickerForDay(index)}
                 >
-                  <Ionicons name="add" size={20} color="#080B0F" />
+                  <Ionicons name="add" size={20} color={colors.textInverse} />
                   <Text style={styles.addButtonText}>Add Activity</Text>
-                </TouchableOpacity>
-                {item.exercises.length > 0 && isCurrentDay && (
-                  <TouchableOpacity
-                    style={styles.logRestButton}
-                    onPress={() => logWorkoutFromDay(index)}
-                  >
-                    <Ionicons name="checkmark-circle-outline" size={20} color="#080B0F" />
-                    <Text style={styles.logRestButtonText}>Log Rest Activity</Text>
-                  </TouchableOpacity>
-                )}
-                {!isCurrentDay && item.exercises.length > 0 && (
-                  <Text style={styles.notCurrentDayNote}>Only today's day can be logged</Text>
+                </HoverPressable>
+                {item.exercises.length > 0 && (
+                  <>
+                    <HoverPressable
+                      style={[styles.logRestButton, !isCurrentDay && styles.logButtonDisabled]}
+                      hoverStyle={isCurrentDay ? styles.restButtonHover : styles.controlHover}
+                      onPress={() => logWorkoutFromDay(index)}
+                      disabled={!isCurrentDay}
+                    >
+                      <Ionicons
+                        name="checkmark-circle-outline"
+                        size={20}
+                        color={isCurrentDay ? colors.textInverse : colors.textMuted}
+                      />
+                      <Text style={[styles.logRestButtonText, !isCurrentDay && styles.logButtonTextDisabled]}>
+                        Log Rest Activity
+                      </Text>
+                    </HoverPressable>
+                    {!isCurrentDay && <Text style={styles.notCurrentDayNote}>Only today&apos;s day can be logged</Text>}
+                  </>
                 )}
               </View>
             ) : (
-              // Training day content
               <View style={styles.trainingDayContent}>
                 {item.exercises.length === 0 ? (
                   <View style={styles.emptyExercises}>
-                    <Text style={styles.emptyExercisesText}>No exercises yet</Text>
-                    <TouchableOpacity
+                    <Text style={styles.emptyExercisesText}>No exercises yet. Build this day from the exercise library.</Text>
+                    <HoverPressable
                       style={styles.addButton}
+                      hoverStyle={styles.primaryButtonHover}
                       onPress={() => openPickerForDay(index)}
                     >
-                      <Ionicons name="add" size={20} color="#080B0F" />
+                      <Ionicons name="add" size={20} color={colors.textInverse} />
                       <Text style={styles.addButtonText}>Add Exercise</Text>
-                    </TouchableOpacity>
+                    </HoverPressable>
                   </View>
                 ) : (
                   <>
                     <View style={styles.exerciseList}>
-                      {item.exercises.map((ex, exIdx) => (
-                        <View key={`${ex.exerciseId}-${exIdx}`} style={styles.exerciseRow}>
-                          <View style={styles.exerciseInfo}>
-                            <Text style={styles.exerciseName}>{ex.name}</Text>
-                            <View style={styles.exerciseMeta}>
-                              {ex.muscleGroup && (
-                                <Text style={styles.exerciseMetaText}>
-                                  {ex.muscleGroup.charAt(0).toUpperCase() + ex.muscleGroup.slice(1)}
-                                </Text>
-                              )}
-                              {ex.equipment && (
-                                <Text style={styles.exerciseMetaText}>{ex.equipment}</Text>
-                              )}
-                            </View>
-                          </View>
-                          <View style={styles.exerciseActions}>
-                            <Text style={styles.setsRepsBadge}>
-                              {ex.sets} × {ex.repsDisplay || ex.reps}
-                            </Text>
-                            <TouchableOpacity
-                              style={styles.actionIcon}
-                              onPress={() => editExerciseSetsReps(index, exIdx)}
-                            >
-                              <Ionicons name="create-outline" size={20} color="#F2F6F7" />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={styles.actionIcon}
-                              onPress={() => removeExerciseFromDay(index, exIdx)}
-                            >
-                              <Ionicons name="trash-outline" size={20} color="#FF6B5E" />
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      ))}
+                      {item.exercises.map((ex, exIdx) => renderExerciseRow(item, index, ex, exIdx))}
                     </View>
-                    <TouchableOpacity
+                    <HoverPressable
                       style={styles.addButtonSecondary}
+                      hoverStyle={styles.controlHover}
                       onPress={() => openPickerForDay(index)}
                     >
-                      <Ionicons name="add" size={18} color="#F2F6F7" />
+                      <Ionicons name="add" size={18} color={colors.primary} />
                       <Text style={styles.addButtonSecondaryText}>Add Exercise</Text>
-                    </TouchableOpacity>
-                    {/* Premade Template Buttons */}
+                    </HoverPressable>
                     <View style={styles.templateButtons}>
-                      <Text style={styles.templateLabel}>Quick Apply:</Text>
+                      <Text style={styles.templateLabel}>Quick apply a template</Text>
                       <View style={styles.templateRow}>
-                        {(['Push', 'Legs', 'Pull'] as const).map((t) => (
-                          <TouchableOpacity
-                            key={t}
+                        {(['Push', 'Legs', 'Pull'] as const).map((template) => (
+                          <HoverPressable
+                            key={template}
                             style={styles.templateChip}
-                            onPress={() => applyTemplate(index, t)}
+                            hoverStyle={styles.controlHover}
+                            onPress={() => applyTemplate(index, template)}
+                            accessibilityLabel={`Apply ${template} template to ${item.label}`}
                           >
-                            <Text style={styles.templateChipText}>{t}</Text>
-                          </TouchableOpacity>
+                            <Text style={styles.templateChipText}>{template}</Text>
+                          </HoverPressable>
                         ))}
                       </View>
                     </View>
-                    {/* Log Workout Button */}
-                    {isCurrentDay ? (
-                      <TouchableOpacity
-                        style={styles.logWorkoutButton}
-                        onPress={() => logWorkoutFromDay(index)}
-                      >
-                        <Ionicons name="checkmark-circle-outline" size={20} color="#080B0F" />
-                        <Text style={styles.logWorkoutButtonText}>Log Workout</Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <Text style={styles.notCurrentDayNote}>Only today's day can be logged</Text>
-                    )}
+                    <HoverPressable
+                      style={[styles.logWorkoutButton, !isCurrentDay && styles.logButtonDisabled]}
+                      hoverStyle={isCurrentDay ? styles.workoutButtonHover : styles.controlHover}
+                      onPress={() => logWorkoutFromDay(index)}
+                      disabled={!isCurrentDay}
+                    >
+                      <Ionicons
+                        name="checkmark-circle-outline"
+                        size={20}
+                        color={isCurrentDay ? colors.textInverse : colors.textMuted}
+                      />
+                      <Text style={[styles.logWorkoutButtonText, !isCurrentDay && styles.logButtonTextDisabled]}>
+                        Log Workout
+                      </Text>
+                    </HoverPressable>
+                    {!isCurrentDay && <Text style={styles.notCurrentDayNote}>Only today&apos;s day can be logged</Text>}
                   </>
                 )}
               </View>
@@ -725,6 +757,9 @@ export default function WorkoutsScreen() {
     );
   };
 
+  const currentDay = schedule[currentDayIndex];
+  const currentStatusColor = currentDay.isRestDay ? colors.restDay : colors.primaryCompleted;
+
   // --- Main render ---
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
@@ -732,35 +767,71 @@ export default function WorkoutsScreen() {
         renderLoadingSkeleton()
       ) : (
         <View style={[styles.contentFrame, { maxWidth: contentWidth }]}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Workouts</Text>
-            <View style={styles.headerActions}>
-              {/* Reset button - only show when there are custom days */}
-              {schedule.some((d) => d.isCustom) && (
-                <TouchableOpacity style={styles.headerIconButton} onPress={handleResetSchedule}>
-                  <Ionicons name="refresh" size={24} color="#FF6B5E" />
-                </TouchableOpacity>
-              )}
+          <View style={[styles.header, { paddingHorizontal: pageGutter }]}>
+            <View style={styles.headerCopy}>
+              <Text style={styles.headerTitle}>Workouts</Text>
+              <Text style={styles.headerSubtitle}>Your seven-day training log</Text>
             </View>
+            {schedule.some((day) => day.isCustom) && (
+              <HoverPressable
+                style={styles.headerResetButton}
+                hoverStyle={styles.controlHover}
+                onPress={handleResetSchedule}
+                accessibilityLabel="Reset schedule to default"
+              >
+                <Ionicons name="refresh" size={18} color={colors.destructive} />
+                <Text style={styles.headerResetText}>Reset</Text>
+              </HoverPressable>
+            )}
           </View>
 
-          {/* Swap Banner */}
-          {swapSourceIndex !== null && (
-            <View style={styles.swapBanner}>
-              <Text style={styles.swapBannerText}>
-                Tap another day to swap with <Text style={styles.swapBannerHighlight}>{schedule[swapSourceIndex].focus}</Text>
+          <View style={[styles.programStatus, { marginHorizontal: pageGutter }]}>
+            <View style={[styles.programStatusIcon, { borderColor: currentStatusColor }]}>
+              <Ionicons
+                name={currentDay.isRestDay ? 'moon-outline' : 'barbell-outline'}
+                size={20}
+                color={currentStatusColor}
+              />
+            </View>
+            <View style={styles.programStatusCopy}>
+              <Text style={styles.programStatusLabel}>Current program day</Text>
+              <Text style={styles.programStatusValue} numberOfLines={1}>
+                Day {currentDayIndex + 1} · {currentDay.focus}
               </Text>
-              <TouchableOpacity style={styles.swapCancelButton} onPress={cancelSwap}>
+            </View>
+            <Text style={[styles.programStatusCount, { color: currentStatusColor }]}>
+              {currentDay.isRestDay
+                ? 'Rest'
+                : `${currentDay.exercises.length} ${currentDay.exercises.length === 1 ? 'exercise' : 'exercises'}`}
+            </Text>
+          </View>
+
+          {swapSourceIndex !== null && (
+            <View style={[styles.swapBanner, { marginHorizontal: pageGutter }]}>
+              <Text style={styles.swapBannerText}>
+                Swap <Text style={styles.swapBannerHighlight}>{schedule[swapSourceIndex].focus}</Text> with another day
+              </Text>
+              <HoverPressable
+                style={styles.swapCancelButton}
+                hoverStyle={styles.controlHover}
+                onPress={cancelSwap}
+              >
                 <Text style={styles.swapCancelText}>Cancel</Text>
-              </TouchableOpacity>
+              </HoverPressable>
             </View>
           )}
 
-          {/* Weekly Schedule */}
+          <Text style={[styles.scheduleHint, { paddingHorizontal: pageGutter }]}>
+            Tap a day to expand · Hold to swap
+          </Text>
+
           <ScrollView
             style={styles.scheduleScroll}
-            contentContainerStyle={[styles.scheduleContent, isDesktop && styles.scheduleContentDesktop]}
+            contentContainerStyle={[
+              styles.scheduleContent,
+              { paddingHorizontal: pageGutter },
+              isDesktop && styles.scheduleContentDesktop,
+            ]}
           >
             {schedule.map((day, index) => renderDayCard({ item: day, index }))}
           </ScrollView>
@@ -800,383 +871,561 @@ export default function WorkoutsScreen() {
 }
 
 const styles = StyleSheet.create({
+  controlFocused: {
+    borderColor: colors.primary,
+  },
+  controlPressed: {
+    opacity: 0.72,
+  },
+  controlHover: {
+    backgroundColor: colors.surfaceElevated,
+    borderColor: '#3A4B5C',
+  },
+  selectedControlHover: {
+    borderColor: '#3A4B5C',
+  },
+  primaryButtonHover: {
+    backgroundColor: colors.primary,
+    borderColor: '#3A4B5C',
+  },
+  workoutButtonHover: {
+    backgroundColor: colors.primaryCompleted,
+    borderColor: '#3A4B5C',
+  },
+  restButtonHover: {
+    backgroundColor: colors.restDay,
+    borderColor: '#3A4B5C',
+  },
   container: {
     flex: 1,
-    backgroundColor: '#080B0F', // canvas token
-    paddingTop: 12,
+    backgroundColor: colors.ground,
+    paddingTop: 4,
   },
   contentFrame: {
     flex: 1,
     width: '100%',
     alignSelf: 'center',
   },
-  scheduleContentDesktop: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  dayCardDesktop: {
-    flex: 1,
-    flexBasis: 0,
-    padding: 10,
-  },
-  skeletonContainer: {
-    flex: 1,
-    padding: 16,
-  },
-  skeletonRow: {
-    height: 140,
-    marginBottom: 12,
-    borderRadius: 12,
-    backgroundColor: '#2A3948', // trackEmpty / cardBorder token
-  },
-  // Header
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
+    justifyContent: 'space-between',
+    gap: 16,
+    paddingVertical: 16,
+  },
+  headerCopy: {
+    flex: 1,
+    minWidth: 0,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 30,
+    lineHeight: 36,
     fontWeight: '700',
-    color: '#F2F6F7', // textPrimary token
+    letterSpacing: -0.5,
+    color: colors.textPrimary,
   },
-  headerActions: {
+  headerSubtitle: {
+    marginTop: 4,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
+    color: colors.textSecondary,
+  },
+  headerResetButton: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+  },
+  headerResetText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  programStatus: {
+    minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    padding: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
   },
-  headerIconButton: {
-    padding: 8,
-  },
-  // Swap banner (shows when long-press selects a day)
-  swapBanner: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  programStatusIcon: {
+    width: 40,
+    height: 40,
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: '#111720', // surface token
-    borderBottomWidth: 1,
-    borderBottomColor: '#2A3948', // cardBorder token
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+  },
+  programStatusCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  programStatusLabel: {
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '600',
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+  },
+  programStatusValue: {
+    marginTop: 2,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  programStatusCount: {
+    flexShrink: 0,
+    marginLeft: 8,
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  swapBanner: {
+    minHeight: 56,
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingLeft: 16,
+    paddingRight: 4,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 8,
   },
   swapBannerText: {
+    flex: 1,
     fontSize: 14,
-    color: '#F2F6F7', // textPrimary token
+    lineHeight: 20,
+    fontWeight: '400',
+    color: colors.textPrimary,
   },
   swapBannerHighlight: {
-    fontWeight: '700',
-    color: '#6BA8FF', // restDay token (blue for informative highlight)
+    fontWeight: '600',
+    color: colors.primary,
   },
   swapCancelButton: {
+    minWidth: 72,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#18212C', // canvas token
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: 8,
   },
   swapCancelText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#F2F6F7', // textPrimary token (primary UI)
+    color: colors.textPrimary,
   },
-  // Schedule scroll
+  scheduleHint: {
+    paddingTop: 12,
+    paddingBottom: 8,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '400',
+    color: colors.textMuted,
+  },
   scheduleScroll: {
-    paddingHorizontal: 16,
-    marginBottom: 8,
+    flex: 1,
   },
   scheduleContent: {
-    gap: 12, // section vertical gap token
-    paddingBottom: 8,
+    gap: 16,
+    paddingTop: 4,
+    paddingBottom: 24,
   },
-  // Day Card
+  scheduleContentDesktop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+  },
   dayCard: {
-    backgroundColor: '#111720', // surface token
-    borderRadius: 16, // card radius token
-    padding: 14, // card internal padding token
-    shadowColor: '#000000', // shadowColor token
-    shadowOffset: { width: 0, height: 2 }, // shadowOffset token
-    shadowOpacity: 0.05, // shadowOpacity token
-    shadowRadius: 8, // shadowRadius token
-    elevation: 2, // elevation token
-    borderWidth: 1, // border on all cards
-    borderColor: '#2A3948', // cardBorder token
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
   },
-  dayCardExpanded: {
-    paddingBottom: 14,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  dayCardRest: {
-    // Rest days use same white surface as workout days; only dot color differentiates
+  dayCardDesktop: {
+    width: '49%',
+    flexGrow: 0,
   },
   dayCardSwapSource: {
-    borderWidth: 2,
-    borderColor: '#57E08A', // workoutDone token
-    backgroundColor: '#10261A', // subtle green tint
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.primary,
   },
   dayCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  dayCardLeft: {
+    minHeight: 80,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    padding: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: 10,
+  },
+  dayNumberBox: {
+    width: 48,
+    height: 48,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.gridLine,
+    borderRadius: 8,
+  },
+  dayNumber: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  dayInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  dayLabel: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  dayStatusLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
   },
   dayColorDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: 7,
+    height: 7,
+    flexShrink: 0,
+    borderRadius: 4,
   },
-  dayColorDotRest: {
-    backgroundColor: '#6BA8FF', // restDay token (solid fill)
+  dayFocus: {
+    flexShrink: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
   },
-  dayInfo: {},
-  dayLabel: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#F2F6F7', // textPrimary token
+  exerciseCount: {
+    flexShrink: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '400',
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
   dayCardRight: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  dayFocus: {
-    fontSize: 14,
+  todayBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.gridLine,
+    borderRadius: 6,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: '600',
   },
-  exerciseCount: {
-    fontSize: 13,
-    color: '#C2D0D8', // secondary label token
-    marginRight: 4,
-    fontVariant: ['tabular-nums'], // tabular nums for counts
-  },
-  chevron: {
-    marginLeft: 4,
-  },
-  // Expanded content
   expandedContent: {
-    marginTop: 16,
-    paddingTop: 16,
+    padding: 16,
     borderTopWidth: 1,
-    borderTopColor: '#2A3948', // cardBorder token
+    borderTopColor: colors.border,
   },
   dayTypeToggle: {
     flexDirection: 'row',
-    backgroundColor: '#18212C', // neutral pill background
-    borderRadius: 10,
+    gap: 4,
+    marginBottom: 16,
     padding: 4,
-    marginBottom: 12, // section gap token
+    backgroundColor: colors.ground,
+    borderWidth: 1,
+    borderColor: colors.gridLine,
+    borderRadius: 10,
   },
   dayTypeToggleOption: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
+    minWidth: 0,
+    minHeight: 48,
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: 8,
   },
   dayTypeToggleOptionActive: {
-    backgroundColor: '#F2F6F7', // primary token
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  dayTypeToggleOptionRestActive: {
+    backgroundColor: colors.restDay,
+    borderColor: colors.restDay,
   },
   dayTypeToggleText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#F2F6F7', // textPrimary token
+    color: colors.textSecondary,
   },
   dayTypeToggleTextActive: {
-    color: '#111720',
+    color: colors.textInverse,
   },
   restDayContent: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    gap: 12, // row internal gap token
+    alignItems: 'stretch',
+    gap: 16,
   },
   restDayNote: {
-    fontSize: 15,
-    color: '#C2D0D8', // secondary label token
-    textAlign: 'center',
+    fontSize: 14,
+    lineHeight: 21,
+    fontWeight: '400',
+    color: colors.textSecondary,
   },
   trainingDayContent: {
-    gap: 12, // row internal gap token
+    gap: 16,
   },
   emptyExercises: {
-    alignItems: 'center',
-    paddingVertical: 16,
-    gap: 12, // row internal gap token
+    alignItems: 'stretch',
+    gap: 16,
+    paddingVertical: 8,
   },
   emptyExercisesText: {
-    fontSize: 15,
-    color: '#C2D0D8', // secondary label token
+    fontSize: 14,
+    lineHeight: 21,
+    fontWeight: '400',
+    color: colors.textSecondary,
   },
   exerciseList: {
-    gap: 10,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.gridLine,
+    borderRadius: 8,
   },
   exerciseRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#111720', // surface token
-    borderWidth: 1,
-    borderColor: '#2A3948', // cardBorder token
-    borderRadius: 16, // card radius token
     padding: 12,
-    shadowColor: '#000000', // shadowColor token
-    shadowOffset: { width: 0, height: 2 }, // shadowOffset token
-    shadowOpacity: 0.05, // shadowOpacity token
-    shadowRadius: 8, // shadowRadius token
-    elevation: 2, // elevation token
+    borderBottomWidth: 1,
+    borderBottomColor: colors.gridLine,
+  },
+  exerciseRowLast: {
+    borderBottomWidth: 0,
+  },
+  exerciseSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
   },
   exerciseInfo: {
     flex: 1,
+    minWidth: 0,
   },
   exerciseName: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '600',
-    color: '#F2F6F7', // textPrimary token
+    color: colors.textPrimary,
   },
   exerciseMeta: {
     flexDirection: 'row',
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: 12,
     marginTop: 4,
   },
   exerciseMetaText: {
     fontSize: 12,
-    color: '#C2D0D8', // secondary label token
-    backgroundColor: '#2A3948', // trackEmpty token
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
+    lineHeight: 17,
+    fontWeight: '400',
+    color: colors.textSecondary,
+  },
+  setsRepsBadge: {
+    flexShrink: 0,
+    minWidth: 76,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    backgroundColor: colors.ground,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    textAlign: 'center',
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
   exerciseActions: {
     flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 8,
-  },
-  setsRepsBadge: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#F2F6F7', // textPrimary token
-    backgroundColor: '#2A3948', // trackEmpty token
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    fontVariant: ['tabular-nums'], // tabular nums for sets/reps
+    marginTop: 12,
   },
   actionIcon: {
-    padding: 6,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
   },
   addButton: {
+    width: '100%',
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    backgroundColor: '#F2F6F7', // primary token
-    borderRadius: 10,
+    paddingHorizontal: 16,
+    backgroundColor: colors.primary,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 8,
   },
   addButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#111720',
+    color: colors.textInverse,
   },
   addButtonSecondary: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 10,
+    justifyContent: 'center',
+    gap: 8,
     paddingHorizontal: 16,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#F2F6F7', // primary token
-    borderRadius: 10,
-    alignSelf: 'flex-start',
+    borderColor: colors.primary,
+    borderRadius: 8,
   },
   addButtonSecondaryText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#F2F6F7', // primary token
+    color: colors.primary,
   },
   templateButtons: {
-    gap: 8,
-    marginTop: 4,
+    gap: 12,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.gridLine,
   },
   templateLabel: {
     fontSize: 13,
-    color: '#C2D0D8', // secondary label token
+    lineHeight: 18,
+    color: colors.textSecondary,
     fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5, // label token
   },
   templateRow: {
     flexDirection: 'row',
     gap: 8,
   },
   templateChip: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    backgroundColor: '#18212C', // neutral canvas token (matches Dashboard)
-    borderRadius: 8,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#2A3948', // cardBorder token
+    borderColor: colors.border,
+    borderRadius: 8,
   },
   templateChipText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
-    color: '#F2F6F7', // primary token
+    color: colors.textPrimary,
   },
   logWorkoutButton: {
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
-    backgroundColor: '#57E08A', // workoutDone token
-    borderRadius: 12, // badge radius token
-    marginTop: 4,
+    paddingHorizontal: 16,
+    backgroundColor: colors.primaryCompleted,
+    borderWidth: 1,
+    borderColor: colors.primaryCompleted,
+    borderRadius: 8,
   },
   logWorkoutButtonText: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#111720',
+    fontWeight: '600',
+    color: colors.textInverse,
   },
   logRestButton: {
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
-    backgroundColor: '#57E08A', // workoutDone token (consistent)
-    borderRadius: 12, // badge radius token
-    marginTop: 12,
+    paddingHorizontal: 16,
+    backgroundColor: colors.restDay,
+    borderWidth: 1,
+    borderColor: colors.restDay,
+    borderRadius: 8,
   },
   logRestButtonText: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#111720',
-  },
-  // Non-current day indicators - neutral pill (no "Active:" prefix)
-  notCurrentDayBadge: {
-    fontSize: 11,
     fontWeight: '600',
-    color: '#C2D0D8', // neutral text token
-    backgroundColor: '#18212C', // neutral pill background
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    marginLeft: 4,
-    fontVariant: ['tabular-nums'], // tabular nums for day numbers
+    color: colors.textInverse,
+  },
+  logButtonDisabled: {
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
+  },
+  logButtonTextDisabled: {
+    color: colors.textMuted,
   },
   notCurrentDayNote: {
-    fontSize: 13,
-    color: '#C2D0D8', // secondary label token
+    marginTop: -8,
     textAlign: 'center',
-    marginTop: 8,
-    fontWeight: '500',
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textMuted,
+    fontWeight: '400',
+  },
+  skeletonContainer: {
+    flex: 1,
+    width: '100%',
+    alignSelf: 'center',
+    padding: 16,
+  },
+  skeletonRow: {
+    height: 96,
+    marginBottom: 16,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.gridLine,
+    borderRadius: 12,
   },
 });

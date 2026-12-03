@@ -1,5 +1,5 @@
-/// Page shell shared by every tab: canvas background, safe-area top inset and
-/// an optional large title header, mirroring the React Native `SafeAreaView`.
+/// Page shell shared by every tab: canvas background, safe-area inset and an
+/// optional large title header.
 library;
 
 import 'package:flutter/material.dart';
@@ -33,7 +33,7 @@ class PageScaffold extends StatelessWidget {
             ? AppLayout.pageGutterMedium
             : AppLayout.pageGutterCompact;
     final EdgeInsetsGeometry resolvedHeaderPadding =
-        headerPadding ?? EdgeInsets.fromLTRB(gutter, 16, gutter, 12);
+        headerPadding ?? EdgeInsets.fromLTRB(gutter, 16, gutter, 16);
 
     final Widget content = scrollable
         ? SingleChildScrollView(
@@ -45,29 +45,32 @@ class PageScaffold extends StatelessWidget {
             child: child,
           );
 
-    return SafeArea(
-      bottom: false,
-      child: Center(
-        child: ConstrainedBox(
-          constraints:
-              const BoxConstraints(maxWidth: AppLayout.maxContentWidth),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (title != null)
-                Padding(
-                  padding: resolvedHeaderPadding,
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(title!, style: AppText.pageTitle),
-                      ),
-                      ...actions,
-                    ],
+    return Material(
+      color: AppColors.canvas,
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: AppLayout.maxContentWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (title != null)
+                  Padding(
+                    padding: resolvedHeaderPadding,
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(title!, style: AppText.pageTitle),
+                        ),
+                        ...actions,
+                      ],
+                    ),
                   ),
-                ),
-              Expanded(child: content),
-            ],
+                Expanded(child: content),
+              ],
+            ),
           ),
         ),
       ),
@@ -75,13 +78,13 @@ class PageScaffold extends StatelessWidget {
   }
 }
 
-/// Card-shaped icon button used in page headers (28px header actions).
+/// Bordered 48dp icon button used in page and section headers.
 class HeaderIconButton extends StatelessWidget {
   const HeaderIconButton({
     required this.icon,
     required this.onTap,
     this.color = AppColors.textPrimary,
-    this.size = 24,
+    this.size = 22,
     super.key,
   });
 
@@ -91,17 +94,30 @@ class HeaderIconButton extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => InkResponse(
-        onTap: onTap,
-        radius: 24,
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Icon(icon, size: size, color: color),
+  Widget build(BuildContext context) => SizedBox(
+        width: 48,
+        height: 48,
+        child: Material(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            hoverColor: AppColors.surfaceElevated,
+            focusColor: AppColors.surfaceElevated,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Icon(icon, size: size, color: color),
+            ),
+          ),
         ),
       );
 }
 
-/// Lightweight loading placeholder list (grey blocks on the canvas).
+/// Lightweight loading placeholder list.
 class SkeletonList extends StatelessWidget {
   const SkeletonList({
     this.count = 4,
@@ -128,6 +144,7 @@ class SkeletonList extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.trackEmpty,
             borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.gridLine),
           ),
         ),
       );

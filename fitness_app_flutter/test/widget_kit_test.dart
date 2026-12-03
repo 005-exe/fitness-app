@@ -40,7 +40,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('BEST STREAK'), findsOneWidget);
+    expect(find.text('BEST EVER'), findsOneWidget);
     expect(find.text('CURRENT STREAK'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -92,7 +92,6 @@ void main() {
           isExpanded: true,
           isCurrentDay: false,
           isSwapSource: false,
-          currentDayLabel: 'Day 1',
           onHeaderTap: () {},
           onHeaderLongPress: () {},
           onToggleDayType: () {},

@@ -41,6 +41,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: ProfileScreen()),
     );
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
     expect(find.text('Schedule'), findsOneWidget);

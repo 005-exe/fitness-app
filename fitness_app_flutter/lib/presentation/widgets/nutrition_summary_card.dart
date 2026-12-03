@@ -40,16 +40,17 @@ class NutritionSummaryCard extends StatelessWidget {
           Row(
             children: <Widget>[
               const Expanded(
-                child: Text("Today's Nutrition", style: AppText.sectionTitle),
+                child: Text("Today's nutrition", style: AppText.sectionTitle),
               ),
-              InkResponse(
-                onTap: onEditGoals,
-                radius: 22,
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.settings_outlined,
-                    size: 22,
+              SizedBox(
+                width: 48,
+                height: 48,
+                child: IconButton(
+                  onPressed: onEditGoals,
+                  tooltip: 'Edit daily nutrition goals',
+                  icon: const Icon(
+                    Icons.tune,
+                    size: 21,
                     color: AppColors.textPrimary,
                   ),
                 ),

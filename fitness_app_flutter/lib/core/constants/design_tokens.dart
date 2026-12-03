@@ -1,14 +1,11 @@
-/// Departure Board — design tokens shared with the React Native app.
+/// High-contrast athletic training-log tokens shared by every Flutter surface.
 ///
-/// Dark-only, high-contrast palette built for outdoor/gym use:
+/// Dark-only palette built for outdoor/gym use:
 ///   canvas      #080B0F  near-black ground
 ///   surface     #111720  raised panel
 ///   ink         #F2F6F7  off-white text
 ///   primary     #B8F24C  signal lime (actions, selection)
 /// Status colors: done green, rest blue, upcoming amber, missed red.
-///
-/// Token names are preserved from the previous light system so every
-/// existing widget keeps compiling; only their VALUES changed.
 library;
 
 import 'package:flutter/material.dart';
@@ -106,6 +103,30 @@ class AppLayout {
 class AppText {
   const AppText._();
 
+  static const List<FontFeature> _figures = <FontFeature>[
+    FontFeature.tabularFigures(),
+  ];
+
+  /// The single largest role on a screen, reserved for the current streak.
+  static const TextStyle hero = TextStyle(
+    fontSize: 72,
+    fontWeight: FontWeight.w800,
+    color: AppColors.textPrimary,
+    height: 0.95,
+    letterSpacing: -2,
+    fontFeatures: _figures,
+  );
+
+  /// Secondary display figures such as all-time streaks and profile metrics.
+  static const TextStyle display = TextStyle(
+    fontSize: 36,
+    fontWeight: FontWeight.w800,
+    color: AppColors.textPrimary,
+    height: 1.05,
+    letterSpacing: -0.8,
+    fontFeatures: _figures,
+  );
+
   static const TextStyle pageTitle = TextStyle(
     fontSize: 30,
     fontWeight: FontWeight.w700,
@@ -117,19 +138,19 @@ class AppText {
     fontSize: 20,
     fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
-    letterSpacing: 2,
+    letterSpacing: 1.4,
   );
 
   static const TextStyle sectionTitle = TextStyle(
-    fontSize: 17,
-    fontWeight: FontWeight.w700,
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
-    letterSpacing: -0.1,
+    letterSpacing: -0.15,
   );
 
   static const TextStyle cardTitle = TextStyle(
-    fontSize: 17,
-    fontWeight: FontWeight.w700,
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
     letterSpacing: -0.1,
   );
@@ -148,44 +169,64 @@ class AppText {
     height: 1.35,
   );
 
+  static const TextStyle control = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
+  );
+
   static const TextStyle label = TextStyle(
-    fontSize: 11,
-    fontWeight: FontWeight.w700,
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
     color: AppColors.textSecondary,
-    letterSpacing: 1.1,
+    letterSpacing: 0.2,
   );
 
   static const TextStyle labelUppercase = TextStyle(
     fontSize: 11,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w600,
     color: AppColors.textSecondary,
-    letterSpacing: 1.1,
+    letterSpacing: 1,
   );
 
   static const TextStyle caption = TextStyle(
     fontSize: 12,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w400,
     color: AppColors.textMuted,
+    height: 1.35,
   );
 
   static const TextStyle micro = TextStyle(
     fontSize: 10,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w600,
     color: AppColors.textMuted,
-    letterSpacing: 0.8,
+    letterSpacing: 0.7,
   );
 
-  static const TextStyle tabular = TextStyle(
-    fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+  static const TextStyle tabular = TextStyle(fontFeatures: _figures);
+
+  static const TextStyle date = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textSecondary,
+    fontFeatures: _figures,
   );
 
-  /// Big metric value (streak counters, stepper values).
+  /// Prominent tabular values for streak counters and steppers.
   static const TextStyle metric = TextStyle(
     fontSize: 28,
     fontWeight: FontWeight.w800,
     color: AppColors.textPrimary,
-    fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
-    letterSpacing: -0.8,
+    fontFeatures: _figures,
+    letterSpacing: -0.6,
+  );
+
+  /// Compact tabular values for calories, macros, sets, reps and history rows.
+  static const TextStyle metricSmall = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+    fontFeatures: _figures,
   );
 }
 
@@ -195,22 +236,15 @@ class AppText {
 class AppDecor {
   const AppDecor._();
 
-  /// Raised panel: dark surface, hairline border, soft offset shadow.
+  /// Flat raised panel with a crisp, full one-pixel border.
   static BoxDecoration card({Color? color, double radius = AppRadius.card}) =>
       BoxDecoration(
         color: color ?? AppColors.surface,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: AppColors.border),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: const Color(0xFF000000).withValues(alpha: 0.24),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       );
 
-  /// Flat surface without shadow (used inside sheets).
+  /// Flat secondary surface used inside sheets and compact controls.
   static BoxDecoration flat({Color? color, double radius = AppRadius.lg}) =>
       BoxDecoration(
         color: color ?? AppColors.surfaceElevated,
@@ -219,7 +253,7 @@ class AppDecor {
       );
 }
 
-/// Material theme wired to the Departure Board tokens.
+/// Material theme wired to the training-log tokens.
 class AppTheme {
   const AppTheme._();
 
@@ -248,41 +282,100 @@ class AppTheme {
       canvasColor: AppColors.canvas,
       splashColor: AppColors.surfaceMuted,
       highlightColor: Colors.transparent,
+      hoverColor: AppColors.surfaceElevated,
+      focusColor: AppColors.surfaceMuted,
       dividerColor: AppColors.border,
+      iconTheme: const IconThemeData(color: AppColors.textSecondary),
       textSelectionTheme: const TextSelectionThemeData(
         cursorColor: AppColors.primary,
         selectionColor: AppColors.primaryTint,
         selectionHandleColor: AppColors.primary,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.primary,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.surfaceElevated,
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: AppColors.surfaceElevated,
       ),
-      dialogTheme: const DialogThemeData(
+      dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surfaceElevated,
         surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        titleTextStyle: AppText.sectionTitle,
+        contentTextStyle: AppText.bodySmall,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.surfaceElevated,
+        contentTextStyle: AppText.body,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: const BorderSide(color: AppColors.border),
+        ),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.surface,
         selectedItemColor: AppColors.primary,
         unselectedItemColor: AppColors.textSecondary,
+        selectedLabelStyle: TextStyle(fontWeight: FontWeight.w600),
+        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w500),
       ),
-      navigationRailTheme: const NavigationRailThemeData(
+      navigationRailTheme: NavigationRailThemeData(
         backgroundColor: AppColors.surface,
-        selectedIconTheme: IconThemeData(color: AppColors.primary, size: 22),
+        selectedIconTheme:
+            const IconThemeData(color: AppColors.primary, size: 22),
         unselectedIconTheme:
-            IconThemeData(color: AppColors.textSecondary, size: 22),
-        selectedLabelTextStyle: TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w700,
+            const IconThemeData(color: AppColors.textSecondary, size: 22),
+        selectedLabelTextStyle: AppText.control.copyWith(
+          color: AppColors.primary,
           fontSize: 13,
         ),
-        unselectedLabelTextStyle: TextStyle(
+        unselectedLabelTextStyle: AppText.control.copyWith(
           color: AppColors.textSecondary,
           fontSize: 13,
+          fontWeight: FontWeight.w500,
         ),
         indicatorColor: AppColors.primaryTint,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: const BorderSide(color: AppColors.primary),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.textOnDark,
+          minimumSize: const Size(48, 48),
+          textStyle: AppText.control,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.textPrimary,
+          side: const BorderSide(color: AppColors.border),
+          minimumSize: const Size(48, 48),
+          textStyle: AppText.control,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          minimumSize: const Size(48, 48),
+          textStyle: AppText.control,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -302,7 +395,19 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.primary),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderSide: const BorderSide(color: AppColors.gridLine),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderSide: const BorderSide(color: AppColors.destructive),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderSide: const BorderSide(color: AppColors.destructive),
         ),
       ),
     );

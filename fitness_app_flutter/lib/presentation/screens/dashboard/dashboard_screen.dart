@@ -143,6 +143,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final ScheduleDay scheduled = _todaySchedule;
     final StreakData streak =
         _streak ?? const StreakData(currentStreak: 0, longestStreak: 0);
+    final bool isDesktop =
+        MediaQuery.sizeOf(context).width >= AppLayout.desktopBreakpoint;
 
     return RefreshIndicator(
       onRefresh: _loadAll,
@@ -156,43 +158,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               _boardHeader(scheduled),
-              if (MediaQuery.sizeOf(context).width >=
-                  AppLayout.desktopBreakpoint)
+              _streakCard(streak, expanded: isDesktop),
+              if (isDesktop)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Expanded(
-                      flex: 2,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          _streakCard(streak),
-                          _nutritionCard(summary),
-                          _section(
-                            ActivityGrid(activityByDate: _activity),
-                          ),
-                        ],
-                      ),
-                    ),
+                    Expanded(child: _nutritionCard(summary)),
                     const SizedBox(width: AppSpacing.lg),
-                    SizedBox(
-                      width: 360,
-                      child: _workoutCard(scheduled),
-                    ),
+                    Expanded(child: _workoutCard(scheduled)),
                   ],
                 )
-              else
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    _streakCard(streak),
-                    _nutritionCard(summary),
-                    _workoutCard(scheduled),
-                    _section(
-                      ActivityGrid(activityByDate: _activity),
-                    ),
-                  ],
-                ),
+              else ...<Widget>[
+                _nutritionCard(summary),
+                _workoutCard(scheduled),
+              ],
+              _section(ActivityGrid(activityByDate: _activity)),
             ],
           ),
         ),
@@ -200,12 +180,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Widget _streakCard(StreakData streak) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+  Widget _streakCard(StreakData streak, {required bool expanded}) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
         child: StreakSummaryCard(
           currentStreak: streak.currentStreak,
           longestStreak: streak.longestStreak,
           activityByDate: _activity,
+          expanded: expanded,
         ),
       );
 
@@ -235,20 +216,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   /// Status-first board header: what today is, and whether it is on schedule.
   Widget _boardHeader(ScheduleDay scheduled) {
-    final String status = _workout != null
-        ? 'COMPLETE'
-        : scheduled.isRestDay
-            ? 'RECOVERY'
-            : 'UP NEXT';
-    final Color statusColor = _workout != null
-        ? AppColors.workoutDone
-        : scheduled.isRestDay
-            ? AppColors.restDay
-            : AppColors.amber;
+    final String focusLine = scheduled.isRestDay
+        ? 'Recovery day'
+        : scheduled.focus;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-      padding: const EdgeInsets.only(bottom: 18),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 16),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
@@ -256,82 +230,45 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
-              const Text(
-                'TODAY',
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                  letterSpacing: -0.6,
-                ),
-              ),
+              const Text('Today', style: AppText.pageTitle),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   formatFull(today()),
-                  style: AppText.bodySmall,
+                  style: AppText.date,
                   overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  border: Border.all(color: statusColor),
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: statusColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      status,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
-                        color: statusColor,
-                      ),
-                    ),
-                  ],
+                  textAlign: TextAlign.right,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
               Text(
                 scheduled.label,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+                style: AppText.body.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
                 ),
               ),
-              const SizedBox(width: 10),
-              const Text(
-                '•',
-                style: TextStyle(fontSize: 18, color: AppColors.textMuted),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  '/',
+                  style: TextStyle(fontSize: 18, color: AppColors.textMuted),
+                ),
               ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  scheduled.isRestDay ? 'Recovery day' : scheduled.focus,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
+                  focusLine,
+                  style: AppText.body.copyWith(
+                    fontSize: 20,
                     color: AppColors.textSecondary,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -345,7 +282,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Widget _section(Widget child) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.only(bottom: 16),
         child: child,
       );
 }

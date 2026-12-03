@@ -1,5 +1,6 @@
-/// Split "BEST STREAK / CURRENT STREAK" hero card with the 7-day status strip.
-/// Mirrors the `streakSplitCard` block of `mobile/app/(tabs)/index.tsx`.
+/// Fire-led streak hero: the current streak owns the screen, the all-time
+/// record sits beside it and the last seven days close the panel.
+/// Mirrors `mobile/src/design/StreakHero.tsx`.
 library;
 
 import 'package:flutter/material.dart';
@@ -15,12 +16,14 @@ class StreakSummaryCard extends StatelessWidget {
     required this.currentStreak,
     required this.longestStreak,
     required this.activityByDate,
+    this.expanded = false,
     super.key,
   });
 
   final int currentStreak;
   final int longestStreak;
   final Map<String, DayStatus> activityByDate;
+  final bool expanded;
 
   static const List<String> _dayLabels = <String>[
     'M',
@@ -47,128 +50,144 @@ class StreakSummaryCard extends StatelessWidget {
       if (status == DayStatus.rest) weeklyRestDays++;
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      decoration: AppDecor.card(),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            // --- Best streak hero ------------------------------------------------
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.amberSurface,
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool compact = constraints.maxWidth < 360;
+        return Container(
+          padding: EdgeInsets.all(expanded ? AppSpacing.lg : AppSpacing.md),
+          decoration: AppDecor.card(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.local_fire_department,
+                    size: expanded ? 76 : (compact ? 48 : 58),
+                    color: AppColors.amber,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          '$currentStreak',
+                          style: AppText.hero.copyWith(
+                            fontSize: expanded
+                                ? 88
+                                : compact
+                                    ? 52
+                                    : 64,
+                            height: 0.95,
+                          ),
+                        ),
+                        Text(
+                          'CURRENT STREAK',
+                          style: AppText.labelUppercase.copyWith(
+                            color: AppColors.amber,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          currentStreak == 1 ? 'day in motion' : 'days in motion',
+                          style: AppText.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.only(left: AppSpacing.md),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        left: BorderSide(color: AppColors.gridLine),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const Text('BEST EVER', style: AppText.labelUppercase),
+                        const SizedBox(height: 2),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: <Widget>[
+                            Text(
+                              '$longestStreak',
+                              style: AppText.display.copyWith(
+                                fontSize: expanded ? 40 : 32,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              longestStreak == 1 ? 'day' : 'days',
+                              style: AppText.bodySmall.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Text('all-time record', style: AppText.caption),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.only(top: AppSpacing.md),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AppColors.gridLine)),
                 ),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: AppColors.amberTint,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                            color: AppColors.amberBorder, width: 1.5),
-                      ),
-                      child: const Icon(
-                        Icons.local_fire_department,
-                        size: 28,
-                        color: AppColors.amber,
-                      ),
+                    Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: Text(
+                            'LAST 7 DAYS',
+                            style: AppText.labelUppercase,
+                          ),
+                        ),
+                        Text(
+                          '$weeklyWorkouts ${weeklyWorkouts == 1 ? 'workout' : 'workouts'} · $weeklyRestDays rest',
+                          style: AppText.bodySmall.copyWith(fontSize: 12),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '$longestStreak',
-                      style: const TextStyle(
-                        fontSize: 38,
-                        fontWeight: FontWeight.w800,
-                        height: 1.1,
-                        color: AppColors.textPrimary,
-                        fontFeatures: <FontFeature>[
-                          FontFeature.tabularFigures()
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text('BEST STREAK', style: AppText.labelUppercase),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'ALL-TIME',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                        color: AppColors.textFaint,
-                      ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        for (int index = 0; index < last7Days.length; index++)
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: index == last7Days.length - 1 ? 0 : 4,
+                              ),
+                              child: _DayBadge(
+                                status: activityByDate[last7Days[index]] ??
+                                    DayStatus.none,
+                                isToday: last7Days[index] == todayStr,
+                                label: _dayLabels[
+                                    DateTime.parse(last7Days[index]).weekday -
+                                        1],
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            // --- Current streak + weekly recap + strip ---------------------------
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Text(
-                    '$currentStreak',
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                      color: AppColors.textPrimary,
-                      fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const Text('CURRENT STREAK', style: AppText.labelUppercase),
-                  const SizedBox(height: 2),
-                  Text(
-                    currentStreak == 1 ? 'day' : 'days',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '$weeklyWorkouts ${weeklyWorkouts == 1 ? 'workout' : 'workouts'} · $weeklyRestDays rest',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children:
-                        List<Widget>.generate(last7Days.length, (int index) {
-                      final String date = last7Days[index];
-                      final DayStatus status =
-                          activityByDate[date] ?? DayStatus.none;
-                      return Padding(
-                        padding: EdgeInsets.only(right: index == 6 ? 0 : 4),
-                        child: _DayBadge(
-                          status: status,
-                          isToday: date == todayStr,
-                          label: _dayLabels[DateTime.parse(date).weekday - 1],
-                        ),
-                      );
-                    }),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -193,8 +212,8 @@ class _DayBadge extends StatelessWidget {
 
     switch (status) {
       case DayStatus.workout:
-        background = AppColors.flameTint;
-        border = AppColors.amberBorder;
+        background = AppColors.workoutTint;
+        border = AppColors.workoutDone;
         iconColor = AppColors.workoutDone;
         icon = Icons.local_fire_department;
       case DayStatus.rest:
@@ -203,35 +222,35 @@ class _DayBadge extends StatelessWidget {
         iconColor = AppColors.restDay;
         icon = Icons.shield_outlined;
       case DayStatus.none:
-        background = AppColors.trackEmpty;
-        border = AppColors.trackEmpty;
+        background = AppColors.canvas;
+        border = AppColors.border;
         iconColor = AppColors.textMuted;
-        icon = Icons.circle_outlined;
+        icon = Icons.remove;
     }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Container(
-          width: 20,
-          height: 20,
+          width: 32,
+          height: 32,
           decoration: BoxDecoration(
             color: background,
-            shape: BoxShape.circle,
+            borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(
-              color: border,
+              color: isToday ? AppColors.textPrimary : border,
               width: isToday ? 2 : 1,
             ),
           ),
-          child: Icon(icon, size: 10, color: iconColor),
+          child: Icon(icon, size: 16, color: iconColor),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 9,
+          style: TextStyle(
+            fontSize: 10,
             fontWeight: FontWeight.w600,
-            color: AppColors.textMuted,
+            color: isToday ? AppColors.textPrimary : AppColors.textMuted,
             height: 1.1,
           ),
         ),

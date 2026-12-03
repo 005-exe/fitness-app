@@ -126,6 +126,9 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   }
 
   Future<void> _openDetail(Recipe recipe) async {
+    await _ensureFoods();
+    if (!mounted) return;
+    final Map<int, Food> foodLookup = <int, Food>{for (final Food f in _foods) f.id: f};
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -133,6 +136,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
       barrierColor: AppColors.scrim,
       builder: (BuildContext sheetContext) => _RecipeDetailSheet(
         recipe: recipe,
+        foodLookup: foodLookup,
         onSave: () => _saveRecipe(recipe),
         onUnsave: () => _unsaveRecipe(recipe),
         onLog: (double servings) => _logRecipe(recipe, servings),
@@ -200,34 +204,38 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
       scrollable: false,
       title: 'Recipes',
       actions: <Widget>[
-        TextButton(
+        FilledButton.icon(
           onPressed: _openCreate,
-          child: const Text(
-            '+ Custom',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
+          icon: const Icon(Icons.add, size: 20),
+          label: const Text('Custom'),
         ),
       ],
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+        padding: const EdgeInsets.only(bottom: 100),
         children: <Widget>[
           Row(
             children: <Widget>[
               const Expanded(
-                child: Text('Saved Recipes', style: AppText.sectionTitle),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('Saved recipes', style: AppText.sectionTitle),
+                    SizedBox(height: 4),
+                    Text(
+                      'Nutrition per serving · tap to log',
+                      style: AppText.caption,
+                    ),
+                  ],
+                ),
               ),
               TextButton(
                 onPressed: _openPremade,
                 child: const Text(
-                  'Premade Recipes',
+                  'Premade recipes',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.protein,
+                    color: AppColors.primary,
                   ),
                 ),
               ),
@@ -301,12 +309,14 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
 class _RecipeDetailSheet extends StatefulWidget {
   const _RecipeDetailSheet({
     required this.recipe,
+    required this.foodLookup,
     required this.onSave,
     required this.onUnsave,
     required this.onLog,
   });
 
   final Recipe recipe;
+  final Map<int, Food> foodLookup;
   final Future<void> Function() onSave;
   final Future<void> Function() onUnsave;
   final Future<void> Function(double servings) onLog;
@@ -325,6 +335,14 @@ class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
   void initState() {
     super.initState();
     _servings = widget.recipe.servings < 1 ? 0.5 : 1;
+  }
+
+  String _ingredientName(RecipeIngredient ingredient) {
+    // Use foodLookup as primary, fallback to ingredient.food?.name, then 'Ingredient'
+    if (widget.foodLookup.containsKey(ingredient.foodId)) {
+      return widget.foodLookup[ingredient.foodId]!.name;
+    }
+    return ingredient.food?.name ?? 'Ingredient';
   }
 
   @override
@@ -426,7 +444,7 @@ class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text(
-                                  ingredient.food?.name ?? 'Ingredient',
+                                  _ingredientName(ingredient),
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,

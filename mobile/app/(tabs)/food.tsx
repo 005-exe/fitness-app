@@ -1,5 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TextInput, Modal, TouchableOpacity, ScrollView, ActivityIndicator, Keyboard, Alert } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Keyboard,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
@@ -7,9 +20,69 @@ import { foodApi } from '../../src/services/api';
 import type { Food, DailySummary, FoodLog } from '../../src/types';
 import { today } from '../../src/utils/date';
 import { useBreakpoint } from '../../src/design/useBreakpoint';
+import { colors } from '../../src/design/tokens';
 
-// Selection mode type to enforce mutual exclusivity
 type SelectionMode = 'none' | 'deleteLogs' | 'logFoods';
+
+type PressablePanelProps = Omit<PressableProps, 'style' | 'children'> & {
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+  hoverEnabled?: boolean;
+};
+
+function PressablePanel({
+  style,
+  children,
+  hoverEnabled = true,
+  onHoverIn,
+  onHoverOut,
+  onFocus,
+  onBlur,
+  android_ripple,
+  ...props
+}: PressablePanelProps) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <Pressable
+      {...props}
+      android_ripple={android_ripple ?? { color: colors.gridLine }}
+      onHoverIn={(event) => {
+        setHovered(true);
+        onHoverIn?.(event);
+      }}
+      onHoverOut={(event) => {
+        setHovered(false);
+        onHoverOut?.(event);
+      }}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
+      style={({ pressed }) => [
+        style,
+        hovered && hoverEnabled && styles.interactiveHover,
+        focused && styles.interactiveFocus,
+        pressed && styles.interactivePressed,
+        props.disabled && styles.interactiveDisabled,
+      ]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+const mealOrder: FoodLog['meal_type'][] = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+const formatMacro = (value?: number) => {
+  const numericValue = Number(value ?? 0);
+  return numericValue.toFixed(1).replace(/\.0$/, '');
+};
 
 export default function FoodScreen() {
   // --- Data state ---
@@ -34,6 +107,7 @@ export default function FoodScreen() {
 
   const todayStr = today();
   const { isDesktop, contentWidth, pageGutter } = useBreakpoint();
+  const useFoodGrid = isDesktop && contentWidth >= 1200;
 
   // --- Data fetching ---
   const fetchAll = useCallback(async () => {
@@ -80,7 +154,6 @@ export default function FoodScreen() {
       });
       setModalVisible(false);
       setQuantity(100);
-      // Refresh summary and logs after logging
       const [freshSummary, freshLogs] = await Promise.all([
         foodApi.getDailySummary(todayStr),
         foodApi.getDailyLogs(todayStr),
@@ -97,7 +170,7 @@ export default function FoodScreen() {
   const handleDeleteLog = async (logId: number) => {
     Alert.alert(
       'Delete food log?',
-      'This will remove the entry from today\'s log.',
+      "This will remove the entry from today's log.",
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -132,23 +205,9 @@ export default function FoodScreen() {
     food.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  // --- Render helpers ---
-  const renderLoadingSkeleton = () => (
-    <View style={styles.skeletonContainer}>
-      <View style={styles.searchBarCard}>
-        <View style={styles.skeletonInput} />
-      </View>
-      <View style={styles.listContainer}>
-        {[0, 1, 2, 3].map((i) => (
-          <View key={i} style={styles.skeletonFoodRow} />
-        ))}
-      </View>
-    </View>
-  );
-
   // Multi-select handlers (mutually exclusive)
   const toggleLogSelection = (logId: number) => {
-    setSelectedLogIds(prev => {
+    setSelectedLogIds((prev) => {
       const next = new Set(prev);
       if (next.has(logId)) next.delete(logId);
       else next.add(logId);
@@ -157,7 +216,7 @@ export default function FoodScreen() {
   };
 
   const toggleFoodSelection = (foodId: number) => {
-    setSelectedFoodIds(prev => {
+    setSelectedFoodIds((prev) => {
       const next = new Set(prev);
       if (next.has(foodId)) next.delete(foodId);
       else next.add(foodId);
@@ -166,13 +225,13 @@ export default function FoodScreen() {
   };
 
   const startLogSelection = (logId: number) => {
-    if (selectionMode === 'logFoods') return; // Block if other mode active
+    if (selectionMode === 'logFoods') return;
     setSelectionMode('deleteLogs');
     setSelectedLogIds(new Set([logId]));
   };
 
   const startFoodSelection = (foodId: number) => {
-    if (selectionMode === 'deleteLogs') return; // Block if other mode active
+    if (selectionMode === 'deleteLogs') return;
     setSelectionMode('logFoods');
     setSelectedFoodIds(new Set([foodId]));
   };
@@ -213,85 +272,103 @@ export default function FoodScreen() {
     }
   };
 
+  const renderMacroFigure = (
+    label: string,
+    value: string | number,
+    unit: string,
+    color: string,
+    large = false
+  ) => (
+    <View style={styles.macroFigure}>
+      <Text
+        numberOfLines={1}
+        style={[styles.macroFigureValue, large && styles.macroFigureValueLarge, { color }]}
+      >
+        {value}
+        <Text style={styles.macroFigureUnit}>{unit}</Text>
+      </Text>
+      <Text numberOfLines={1} style={styles.macroFigureLabel}>{label}</Text>
+    </View>
+  );
+
   const renderFoodItem = ({ item }: { item: Food }) => {
     const isSelected = selectingFoods && selectedFoodIds.has(item.id);
     return (
-      <TouchableOpacity
-        style={[styles.foodRow, isSelected && styles.foodRowSelected]}
+      <PressablePanel
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}, ${Math.round(item.calories_per_100g)} calories per 100 grams`}
+        style={[
+          styles.foodRow,
+          useFoodGrid && styles.foodRowGrid,
+          isSelected && styles.rowSelected,
+        ]}
         onPress={() => selectingFoods ? toggleFoodSelection(item.id) : openModal(item)}
         onLongPress={() => selectionMode === 'none' && startFoodSelection(item.id)}
-        activeOpacity={0.7}
       >
-        {selectingFoods && (
-          <View style={styles.selectionCheckbox}>
-            <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={isSelected ? '#F2F6F7' : '#A9BAC4'} />
+        <View style={styles.foodRowHeader}>
+          {selectingFoods && (
+            <Ionicons
+              name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+              size={24}
+              color={isSelected ? colors.primary : colors.textMuted}
+              style={styles.selectionCheckbox}
+            />
+          )}
+          <View style={styles.foodInfo}>
+            <Text style={styles.foodName} numberOfLines={2}>{item.name}</Text>
+            {item.category && <Text style={styles.foodCategory}>{item.category}</Text>}
           </View>
-        )}
-        <View style={styles.foodInfo}>
-          <Text style={styles.foodName}>{item.name}</Text>
-          {item.category && <Text style={styles.foodCategory}>{item.category}</Text>}
+          {!selectingFoods && (
+            <View style={styles.rowActionIcon}>
+              <Ionicons name="add" size={22} color={colors.primary} />
+            </View>
+          )}
         </View>
-        <View style={styles.foodMacros}>
-          <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#FFB020', fontWeight: '800' }]}>{item.calories_per_100g}</Text>
-            <Text style={styles.macroUnit}> kcal</Text>
-          </Text>
-          <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#6BA8FF', fontWeight: '800' }]}>{item.protein_per_100g}</Text>
-            <Text style={styles.macroUnit}> g P</Text>
-          </Text>
-          <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#57E08A', fontWeight: '800' }]}>{item.carbs_per_100g}</Text>
-            <Text style={styles.macroUnit}> g C</Text>
-          </Text>
-          <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#FFB020', fontWeight: '800' }]}>{item.fat_per_100g}</Text>
-            <Text style={styles.macroUnit}> g F</Text>
-          </Text>
+        <View style={styles.macroFiguresRow}>
+          {renderMacroFigure('Calories', Math.round(item.calories_per_100g), ' kcal', colors.accent)}
+          {renderMacroFigure('Protein', formatMacro(item.protein_per_100g), ' g', colors.restDay)}
+          {renderMacroFigure('Carbs', formatMacro(item.carbs_per_100g), ' g', colors.primaryCompleted)}
+          {renderMacroFigure('Fat', formatMacro(item.fat_per_100g), ' g', colors.accent)}
         </View>
-        {!selectingFoods && <Ionicons name="chevron-forward" size={20} color="#A9BAC4" style={styles.chevron} />}
-      </TouchableOpacity>
+      </PressablePanel>
     );
   };
 
   const renderLogItem = ({ item }: { item: FoodLog }) => {
     const isSelected = selectingLogs && selectedLogIds.has(item.id);
     return (
-      <TouchableOpacity
-        style={[styles.logRow, isSelected && styles.logRowSelected, isDesktop && styles.logRowStacked]}
+      <PressablePanel
+        accessibilityRole="button"
+        style={[styles.logRow, isSelected && styles.rowSelected]}
         onPress={() => selectingLogs ? toggleLogSelection(item.id) : handleDeleteLog(item.id)}
         onLongPress={() => selectionMode === 'none' && startLogSelection(item.id)}
-        activeOpacity={0.7}
       >
-        {selectingLogs && (
-          <View style={styles.selectionCheckbox}>
-            <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={isSelected ? '#F2F6F7' : '#A9BAC4'} />
+        <View style={styles.logRowHeader}>
+          {selectingLogs && (
+            <Ionicons
+              name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+              size={24}
+              color={isSelected ? colors.primary : colors.textMuted}
+              style={styles.selectionCheckbox}
+            />
+          )}
+          <View style={styles.logInfo}>
+            <Text style={styles.logName} numberOfLines={2}>{item.food_name || 'Logged Food'}</Text>
+            <Text style={styles.logQuantity}>{formatMacro(item.quantity_grams)} g</Text>
           </View>
-        )}
-        <View style={[styles.logInfo, isDesktop && styles.logInfoStacked]}>
-          <Text style={styles.logName} numberOfLines={2}>{item.food_name || 'Logged Food'}</Text>
-          <Text style={styles.logQuantity}>{item.quantity_grams}g</Text>
+          {!selectingLogs && (
+            <View style={styles.rowActionIcon}>
+              <Ionicons name="trash-outline" size={20} color={colors.textMuted} />
+            </View>
+          )}
         </View>
-        <View style={[styles.logMacros, isDesktop && styles.logMacrosStacked]}>
-          <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#FFB020', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.calories}</Text>
-            <Text style={styles.logMacroUnit}> kcal</Text>
-          </Text>
-          <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#6BA8FF', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.protein}</Text>
-            <Text style={styles.logMacroUnit}> g P</Text>
-          </Text>
-          <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#57E08A', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.carbs}</Text>
-            <Text style={styles.logMacroUnit}> g C</Text>
-          </Text>
-          <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#FFB020', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.fat}</Text>
-            <Text style={styles.logMacroUnit}> g F</Text>
-          </Text>
+        <View style={styles.macroFiguresRow}>
+          {renderMacroFigure('Calories', Math.round(item.calories ?? 0), ' kcal', colors.accent)}
+          {renderMacroFigure('Protein', formatMacro(item.protein), ' g', colors.restDay)}
+          {renderMacroFigure('Carbs', formatMacro(item.carbs), ' g', colors.primaryCompleted)}
+          {renderMacroFigure('Fat', formatMacro(item.fat), ' g', colors.accent)}
         </View>
-        {!selectingLogs && <Ionicons name="trash" size={22} color="#FF6B5E" style={[styles.deleteIcon, isDesktop && styles.deleteIconStacked]} />}
-      </TouchableOpacity>
+      </PressablePanel>
     );
   };
 
@@ -299,98 +376,138 @@ export default function FoodScreen() {
     if (!selectedFood) return null;
 
     return (
-      <Modal visible={modalVisible} animationType="slide" transparent={true} onRequestClose={() => setModalVisible(false)}>
-        <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.modalOverlay} />
+      <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
+        <Pressable
+          accessibilityLabel="Close food logging sheet"
+          onPress={() => setModalVisible(false)}
+          style={styles.modalOverlay}
+        />
         <View style={[styles.modalContainer, isDesktop && styles.modalContainerDesktop]}>
           <View style={[styles.modalContentWrapper, isDesktop && styles.modalContentDesktop]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Log {selectedFood.name}</Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#A9BAC4" />
-              </TouchableOpacity>
+              <View style={styles.modalHeading}>
+                <Text style={styles.modalTitle}>Log {selectedFood.name}</Text>
+                <Text style={styles.modalSubtitle}>Breakfast · today</Text>
+              </View>
+              <PressablePanel
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                style={styles.iconButton}
+                onPress={() => setModalVisible(false)}
+              >
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
+              </PressablePanel>
             </View>
 
-            <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalContentInner}>
-              {/* Quantity */}
+            <ScrollView
+              style={styles.modalContent}
+              contentContainerStyle={styles.modalContentInner}
+              keyboardShouldPersistTaps="handled"
+            >
               <View style={styles.modalSection}>
-                <Text style={styles.modalLabel}>Quantity (grams)</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={String(quantity)}
-                  onChangeText={(t) => setQuantity(Math.max(1, parseInt(t) || 1))}
-                  keyboardType="numeric"
-                  placeholder="100"
-                  autoFocus
-                />
+                <Text style={styles.modalLabel}>Quantity</Text>
+                <View style={styles.quantityInputWrap}>
+                  <TextInput
+                    style={styles.modalInput}
+                    value={String(quantity)}
+                    onChangeText={(text) => setQuantity(Math.max(1, parseInt(text) || 1))}
+                    keyboardType="numeric"
+                    placeholder="100"
+                    placeholderTextColor={colors.textMuted}
+                    selectionColor={colors.primary}
+                    autoFocus
+                  />
+                  <Text style={styles.quantityInputUnit}>grams</Text>
+                </View>
               </View>
 
-              {/* Macro preview for selected quantity */}
               <View style={styles.modalSection}>
-                <Text style={styles.modalLabel}>Preview ({quantity}g)</Text>
-                <View style={styles.previewMacros}>
-                  <Text style={styles.previewMacro}>
-                    <Text style={[styles.previewMacroValue, { color: '#FFB020', fontVariant: ['tabular-nums'] }]}>{Math.round((selectedFood.calories_per_100g * quantity) / 100)}</Text>
-                    <Text style={styles.previewMacroUnit}> kcal</Text>
-                  </Text>
-                  <Text style={styles.previewMacro}>
-                    <Text style={[styles.previewMacroValue, { color: '#6BA8FF', fontVariant: ['tabular-nums'] }]}>{((selectedFood.protein_per_100g * quantity) / 100).toFixed(1)}</Text>
-                    <Text style={styles.previewMacroUnit}> g P</Text>
-                  </Text>
-                  <Text style={styles.previewMacro}>
-                    <Text style={[styles.previewMacroValue, { color: '#57E08A', fontVariant: ['tabular-nums'] }]}>{((selectedFood.carbs_per_100g * quantity) / 100).toFixed(1)}</Text>
-                    <Text style={styles.previewMacroUnit}> g C</Text>
-                  </Text>
-                  <Text style={styles.previewMacro}>
-                    <Text style={[styles.previewMacroValue, { color: '#FFB020', fontVariant: ['tabular-nums'] }]}>{((selectedFood.fat_per_100g * quantity) / 100).toFixed(1)}</Text>
-                    <Text style={styles.previewMacroUnit}> g F</Text>
-                  </Text>
+                <Text style={styles.modalLabel}>Nutrition preview · {quantity} g</Text>
+                <View style={styles.previewPanel}>
+                  <View style={styles.previewMacroRow}>
+                    {renderMacroFigure('Calories', Math.round((selectedFood.calories_per_100g * quantity) / 100), ' kcal', colors.accent, isDesktop)}
+                    {renderMacroFigure('Protein', ((selectedFood.protein_per_100g * quantity) / 100).toFixed(1), ' g', colors.restDay, isDesktop)}
+                    {renderMacroFigure('Carbs', ((selectedFood.carbs_per_100g * quantity) / 100).toFixed(1), ' g', colors.primaryCompleted, isDesktop)}
+                    {renderMacroFigure('Fat', ((selectedFood.fat_per_100g * quantity) / 100).toFixed(1), ' g', colors.accent, isDesktop)}
+                  </View>
                 </View>
               </View>
             </ScrollView>
 
-            <TouchableOpacity style={styles.logButton} onPress={handleLogFood}>
-              <Text style={styles.logButtonText}>Log Food</Text>
-            </TouchableOpacity>
+            <View style={styles.modalFooter}>
+              <PressablePanel hoverEnabled={false} style={styles.primaryButton} onPress={handleLogFood}>
+                <Ionicons name="add" size={20} color={colors.ground} />
+                <Text style={styles.primaryButtonText}>Log food</Text>
+              </PressablePanel>
+            </View>
           </View>
         </View>
       </Modal>
     );
   };
 
-  // --- Main render ---
-  // Use FlatList as primary scroll container to avoid VirtualizedList nesting.
-  // Search Bar + Logged Today section rendered via ListHeaderComponent.
   const renderSearchBar = () => (
-    <View style={styles.searchBarCard}>
-      <Ionicons name="search" size={20} color="#A9BAC4" style={styles.searchIcon} />
+    <View style={styles.searchBar}>
+      <Ionicons name="search" size={20} color={colors.textMuted} />
       <TextInput
         style={styles.searchInput}
-        placeholder="Search foods..."
+        placeholder="Search the food library"
         value={searchQuery}
         onChangeText={setSearchQuery}
-        placeholderTextColor="#8195A3"
+        placeholderTextColor={colors.textMuted}
+        selectionColor={colors.primary}
+        returnKeyType="search"
       />
+      {searchQuery.length > 0 && (
+        <PressablePanel
+          accessibilityRole="button"
+          accessibilityLabel="Clear food search"
+          style={styles.searchClearButton}
+          onPress={() => setSearchQuery('')}
+        >
+          <Ionicons name="close" size={19} color={colors.textSecondary} />
+        </PressablePanel>
+      )}
     </View>
   );
 
   const renderLoggedToday = () => (
-    <View style={styles.logsSection}>
-      <View style={styles.logsSectionHeader}>
-        <Text style={styles.logsSectionTitle}>Logged Today</Text>
-        {selectingLogs && (
-          <Text style={styles.selectionCount}>{selectedLogIds.size} selected</Text>
-        )}
+    <View style={[styles.logsSection, isDesktop && styles.logsSectionDesktop]}>
+      <View style={styles.sectionHeader}>
+        <View>
+          <Text style={styles.sectionTitle}>Today&apos;s log</Text>
+          <Text style={styles.sectionSupporting}>Tap an entry to remove · hold to select</Text>
+        </View>
+        <Text style={[styles.sectionCount, selectingLogs && styles.sectionCountActive]}>
+          {selectingLogs ? `${selectedLogIds.size} selected` : `${logs.length} ${logs.length === 1 ? 'entry' : 'entries'}`}
+        </Text>
       </View>
       {logs.length === 0 ? (
-        <Text style={styles.emptyLogsText}>No foods logged yet</Text>
+        <View style={styles.emptyLogsState}>
+          <Ionicons name="restaurant-outline" size={28} color={colors.textMuted} />
+          <Text style={styles.emptyLogsTitle}>Nothing logged yet</Text>
+          <Text style={styles.emptyLogsText}>Add a food below to start today&apos;s log.</Text>
+        </View>
       ) : (
-        // Use .map() instead of nested FlatList to avoid VirtualizedList nesting
-        <View style={styles.logsListContent}>
-          {logs.map((log) => (
-            <React.Fragment key={log.id}>
-              {renderLogItem({ item: log })}
-            </React.Fragment>
-          ))}
+        <View style={styles.mealSections}>
+          {mealOrder.map((meal) => {
+            const mealLogs = logs.filter((log) => log.meal_type === meal);
+            if (mealLogs.length === 0) return null;
+            const mealCalories = mealLogs.reduce((total, log) => total + Number(log.calories ?? 0), 0);
+            return (
+              <View key={meal} style={styles.mealSection}>
+                <View style={styles.mealHeader}>
+                  <Text style={styles.mealTitle}>{meal}</Text>
+                  <Text style={styles.mealTotal}>{Math.round(mealCalories)} kcal</Text>
+                </View>
+                <View style={styles.mealLogs}>
+                  {mealLogs.map((log) => (
+                    <React.Fragment key={log.id}>{renderLogItem({ item: log })}</React.Fragment>
+                  ))}
+                </View>
+              </View>
+            );
+          })}
         </View>
       )}
     </View>
@@ -398,52 +515,103 @@ export default function FoodScreen() {
 
   const renderDailyTotals = () => {
     if (!summary) return null;
+    const calorieDifference = Math.round(summary.goals.calories - summary.calories);
     return (
       <View style={styles.totalsCard}>
-        <Text style={styles.totalsTitle}>DAILY TOTALS</Text>
-        <View style={styles.totalsRow}>
-          <Text style={styles.totalsValue}>{summary.calories}</Text>
-          <Text style={styles.totalsUnit}>kcal today</Text>
+        <View style={styles.totalsHeader}>
+          <Text style={styles.sectionTitle}>Daily intake</Text>
+          <Text style={styles.totalsDate}>Today</Text>
+        </View>
+        <View style={styles.calorieSummary}>
+          <View style={styles.caloriePrimary}>
+            <Text style={styles.totalsValue}>{Math.round(summary.calories)}</Text>
+            <Text style={styles.totalsUnit}>/ {Math.round(summary.goals.calories)} kcal</Text>
+          </View>
+          <View style={styles.calorieBalance}>
+            <Text style={[styles.calorieBalanceValue, calorieDifference < 0 && styles.calorieBalanceOver]}>
+              {Math.abs(calorieDifference)}
+            </Text>
+            <Text style={styles.calorieBalanceLabel}>
+              {calorieDifference < 0 ? 'kcal over' : 'kcal left'}
+            </Text>
+          </View>
         </View>
         <View style={styles.totalsMacroRow}>
-          <Text style={[styles.totalsMacro, { color: '#6BA8FF' }]}>{summary.protein}g P</Text>
-          <Text style={[styles.totalsMacro, { color: '#57E08A' }]}>{summary.carbs}g C</Text>
-          <Text style={[styles.totalsMacro, { color: '#FFB020' }]}>{summary.fat}g F</Text>
+          {([
+            ['Protein', summary.protein, summary.goals.protein, colors.restDay],
+            ['Carbs', summary.carbs, summary.goals.carbs, colors.primaryCompleted],
+            ['Fat', summary.fat, summary.goals.fat, colors.accent],
+          ] as const).map(([label, value, goal, color]) => (
+            <View key={label} style={styles.totalsMacroItem}>
+              <Text style={styles.totalsMacroLabel}>{label}</Text>
+              <Text style={[styles.totalsMacroValue, { color }]}>
+                {formatMacro(value)}<Text style={styles.totalsMacroUnit}> g</Text>
+              </Text>
+              <Text style={styles.totalsMacroGoal}>of {formatMacro(goal)} g</Text>
+            </View>
+          ))}
         </View>
       </View>
     );
   };
 
   const renderPageHeader = () => (
-    <View style={styles.pageHeader}>
-      <Text style={styles.pageTitle}>FOOD LOG</Text>
-      <Text style={styles.pageSubtitle}>Search the library and log today's meals</Text>
+    <View style={[styles.pageHeader, isDesktop && styles.pageHeaderDesktop]}>
+      <Text style={styles.pageTitle}>Food log</Text>
+      <Text style={styles.pageSubtitle}>Search, portion, and log today&apos;s nutrition.</Text>
     </View>
   );
 
   const renderListHeader = () => (
-    <>
+    <View style={styles.listHeader}>
+      {!isDesktop && renderDailyTotals()}
       {renderSearchBar()}
       {!isDesktop && renderLoggedToday()}
-    </>
+      <View style={styles.libraryHeader}>
+        <View>
+          <Text style={styles.sectionTitle}>Food library</Text>
+          <Text style={styles.sectionSupporting}>Nutrition per 100 g · hold to multi-select</Text>
+        </View>
+        <Text style={[styles.sectionCount, selectingFoods && styles.sectionCountActive]}>
+          {selectingFoods ? `${selectedFoodIds.size} selected` : `${filteredFoods.length} foods`}
+        </Text>
+      </View>
+    </View>
   );
 
   const foodList = (
     <FlatList
+      key={useFoodGrid ? 'food-grid' : 'food-list'}
       data={filteredFoods}
       keyExtractor={(item) => String(item.id)}
       renderItem={renderFoodItem}
-      contentContainerStyle={styles.listContent}
+      numColumns={useFoodGrid ? 2 : 1}
+      columnWrapperStyle={useFoodGrid ? styles.foodGridRow : undefined}
+      contentContainerStyle={[styles.listContent, isDesktop && styles.listContentDesktop]}
       ListHeaderComponent={renderListHeader}
+      ItemSeparatorComponent={() => <View style={styles.listSeparator} />}
+      keyboardShouldPersistTaps="handled"
       ListEmptyComponent={
         <View style={styles.emptyState}>
-          <Ionicons name="search" size={48} color="#8195A3" />
+          <Ionicons name="search" size={36} color={colors.textMuted} />
+          <Text style={styles.emptyTitle}>{searchQuery ? 'No matching foods' : 'No foods available'}</Text>
           <Text style={styles.emptyText}>
-            {searchQuery ? 'No foods match your search' : 'No foods available'}
+            {searchQuery ? 'Try a broader food name.' : 'Your food library will appear here.'}
           </Text>
         </View>
       }
     />
+  );
+
+  const renderLoadingSkeleton = () => (
+    <View style={[styles.contentFrame, { maxWidth: contentWidth, paddingHorizontal: isDesktop ? pageGutter : 0 }]}>
+      {renderPageHeader()}
+      <View style={[styles.skeletonContainer, isDesktop && styles.skeletonContainerDesktop]}>
+        <ActivityIndicator color={colors.primary} size="small" />
+        <View style={styles.skeletonSummary} />
+        {[0, 1, 2, 3].map((item) => <View key={item} style={styles.skeletonFoodRow} />)}
+      </View>
+    </View>
   );
 
   return (
@@ -458,7 +626,7 @@ export default function FoodScreen() {
               <View style={styles.desktopColumns}>
                 <View style={styles.desktopMain}>{foodList}</View>
                 <View style={styles.desktopSide}>
-                  <ScrollView contentContainerStyle={styles.sideScrollContent}>
+                  <ScrollView contentContainerStyle={styles.sideScrollContent} showsVerticalScrollIndicator={false}>
                     {renderDailyTotals()}
                     {renderLoggedToday()}
                   </ScrollView>
@@ -471,25 +639,31 @@ export default function FoodScreen() {
 
           {renderModal()}
 
-          {/* Selection Action Bar (mutually exclusive - only one shows at a time) */}
-          {selectionMode === 'deleteLogs' && (
+          {selectionMode !== 'none' && (
             <View style={styles.selectionActionBar}>
-              <TouchableOpacity style={styles.selectionActionCancel} onPress={clearSelection}>
-                <Text style={styles.selectionActionCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.selectionActionDelete} onPress={handleDeleteSelectedLogs}>
-                <Text style={styles.selectionActionDeleteText}>Delete Selected ({selectedLogIds.size})</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-          {selectionMode === 'logFoods' && (
-            <View style={styles.selectionActionBar}>
-              <TouchableOpacity style={styles.selectionActionCancel} onPress={clearSelection}>
-                <Text style={styles.selectionActionCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.selectionActionLog} onPress={handleLogSelectedFoods}>
-                <Text style={styles.selectionActionLogText}>Log Selected ({selectedFoodIds.size})</Text>
-              </TouchableOpacity>
+              <View style={styles.selectionActionContent}>
+                <Text style={styles.selectionActionStatus}>
+                  {selectionMode === 'deleteLogs'
+                    ? `${selectedLogIds.size} log ${selectedLogIds.size === 1 ? 'entry' : 'entries'} selected`
+                    : `${selectedFoodIds.size} ${selectedFoodIds.size === 1 ? 'food' : 'foods'} selected`}
+                </Text>
+                <View style={styles.selectionActionButtons}>
+                  <PressablePanel style={styles.secondaryButton} onPress={clearSelection}>
+                    <Text style={styles.secondaryButtonText}>Cancel</Text>
+                  </PressablePanel>
+                  {selectionMode === 'deleteLogs' ? (
+                    <PressablePanel style={styles.destructiveButton} onPress={handleDeleteSelectedLogs}>
+                      <Ionicons name="trash-outline" size={18} color={colors.textPrimary} />
+                      <Text style={styles.destructiveButtonText}>Delete selected</Text>
+                    </PressablePanel>
+                  ) : (
+                    <PressablePanel hoverEnabled={false} style={styles.primaryButtonCompact} onPress={handleLogSelectedFoods}>
+                      <Ionicons name="add" size={18} color={colors.ground} />
+                      <Text style={styles.primaryButtonText}>Log selected</Text>
+                    </PressablePanel>
+                  )}
+                </View>
+              </View>
             </View>
           )}
         </>
@@ -501,8 +675,7 @@ export default function FoodScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#080B0F', // canvas token
-    paddingTop: 16,
+    backgroundColor: colors.ground,
   },
   contentFrame: {
     flex: 1,
@@ -511,18 +684,27 @@ const styles = StyleSheet.create({
   },
   pageHeader: {
     paddingHorizontal: 16,
-    paddingBottom: 14,
+    paddingTop: 20,
+    paddingBottom: 20,
+  },
+  pageHeaderDesktop: {
+    paddingHorizontal: 0,
+    paddingTop: 24,
+    paddingBottom: 24,
   },
   pageTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#F2F6F7',
-    letterSpacing: -0.5,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    letterSpacing: -0.6,
   },
   pageSubtitle: {
-    fontSize: 14,
-    color: '#A9BAC4',
     marginTop: 4,
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '400',
+    color: colors.textMuted,
   },
   desktopColumns: {
     flex: 1,
@@ -530,192 +712,437 @@ const styles = StyleSheet.create({
     gap: 24,
   },
   desktopMain: {
-    flex: 2,
+    flex: 1,
     minWidth: 0,
   },
   desktopSide: {
-    width: 340,
-    minWidth: 0,
+    width: 372,
+    flexShrink: 0,
   },
   sideScrollContent: {
-    paddingBottom: 24,
+    gap: 24,
+    paddingBottom: 120,
   },
-  totalsCard: {
-    backgroundColor: '#111720',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#2A3948',
-    padding: 16,
-    marginHorizontal: 16,
-    marginBottom: 12,
-  },
-  totalsTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-    color: '#C2D0D8',
-    marginBottom: 12,
-  },
-  totalsRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-  },
-  totalsValue: {
-    fontSize: 34,
-    fontWeight: '800',
-    color: '#F2F6F7',
-    fontVariant: ['tabular-nums'],
-  },
-  totalsUnit: {
-    fontSize: 13,
-    color: '#A9BAC4',
-  },
-  totalsMacroRow: {
-    flexDirection: 'row',
-    gap: 16,
-    marginTop: 10,
-  },
-  totalsMacro: {
-    fontSize: 14,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  // Skeleton loading
-  skeletonContainer: {
-    flex: 1,
-    padding: 16,
-  },
-  skeletonInput: {
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#2A3948',
-  },
-  skeletonFoodRow: {
-    height: 72,
-    marginBottom: 8,
-    borderRadius: 12,
-    backgroundColor: '#2A3948',
-  },
-  // Search bar card (moved inside ScrollView, styled as card)
-  searchBarCard: {
-    backgroundColor: '#111720', // surface token
-    borderRadius: 16,
-    marginHorizontal: 16,
-    marginBottom: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#2A3948', // cardBorder token
-  },
-  searchIcon: {
-    marginRight: 10,
-  },
-  searchInput: {
-    flex: 1,
-    height: 44,
-    fontSize: 16,
-    color: '#F2F6F7', // textPrimary token
-  },
-  // Food list
-  listContainer: {
-    flex: 1,
+  listHeader: {
+    gap: 24,
+    paddingBottom: 16,
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingBottom: 120, // extra space for action bar
-    gap: 8,
+    paddingBottom: 128,
   },
-  foodRow: {
+  listContentDesktop: {
+    paddingHorizontal: 0,
+  },
+  listSeparator: {
+    height: 12,
+  },
+  foodGridRow: {
+    gap: 16,
+  },
+  sectionHeader: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#111720', // surface token
-    borderRadius: 16,
-    padding: 14,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    gap: 12,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  sectionSupporting: {
+    marginTop: 2,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '400',
+    color: colors.textMuted,
+  },
+  sectionCount: {
+    flexShrink: 0,
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: colors.textSecondary,
+  },
+  sectionCountActive: {
+    color: colors.primary,
+  },
+  totalsCard: {
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#2A3948', // cardBorder token
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 16,
+  },
+  totalsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  totalsDate: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: colors.textMuted,
+  },
+  calorieSummary: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 16,
+    paddingVertical: 20,
+  },
+  caloriePrimary: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    flexShrink: 1,
+    gap: 8,
+  },
+  totalsValue: {
+    fontSize: 40,
+    lineHeight: 46,
+    fontWeight: '700',
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
+    color: colors.textPrimary,
+  },
+  totalsUnit: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '400',
+    fontVariant: ['tabular-nums'],
+    color: colors.textSecondary,
+  },
+  calorieBalance: {
+    alignItems: 'flex-end',
+    paddingBottom: 3,
+  },
+  calorieBalanceValue: {
+    fontSize: 20,
+    lineHeight: 24,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: colors.primary,
+  },
+  calorieBalanceOver: {
+    color: colors.accent,
+  },
+  calorieBalanceLabel: {
+    marginTop: 2,
+    fontSize: 11,
+    fontWeight: '500',
+    color: colors.textMuted,
+  },
+  totalsMacroRow: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: colors.gridLine,
+    paddingTop: 16,
+    gap: 12,
+  },
+  totalsMacroItem: {
+    flex: 1,
+    minWidth: 0,
+  },
+  totalsMacroLabel: {
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '600',
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  totalsMacroValue: {
+    marginTop: 5,
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  totalsMacroUnit: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: colors.textSecondary,
+  },
+  totalsMacroGoal: {
+    marginTop: 2,
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '400',
+    fontVariant: ['tabular-nums'],
+    color: colors.textMuted,
+  },
+  searchBar: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingLeft: 16,
+    paddingRight: 2,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    height: 50,
+    paddingVertical: 0,
+    fontSize: 16,
+    fontWeight: '400',
+    color: colors.textPrimary,
+  },
+  searchClearButton: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.surface,
+    borderRadius: 8,
+  },
+  libraryHeader: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  foodRow: {
+    minWidth: 0,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    padding: 16,
+  },
+  foodRowGrid: {
+    flex: 1,
+  },
+  foodRowHeader: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   foodInfo: {
     flex: 1,
-    marginRight: 12,
+    minWidth: 0,
   },
   foodName: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '600',
-    color: '#F2F6F7', // textPrimary token
+    color: colors.textPrimary,
   },
   foodCategory: {
+    marginTop: 3,
     fontSize: 12,
-    color: '#C2D0D8', // textSecondary token
-    marginTop: 2,
+    lineHeight: 17,
+    fontWeight: '400',
+    color: colors.textMuted,
+    textTransform: 'capitalize',
   },
-  foodMacros: {
-    flexDirection: 'row',
+  rowActionIcon: {
+    width: 40,
+    height: 48,
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'center',
   },
-  macroItem: {
+  macroFiguresRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'flex-start',
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.gridLine,
+    marginTop: 12,
+    paddingTop: 12,
   },
-  macroValue: {
-    fontSize: 13,
-    fontWeight: '800',
+  macroFigure: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'flex-start',
+  },
+  macroFigureValue: {
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
-  macroUnit: {
+  macroFigureValueLarge: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '700',
+  },
+  macroFigureUnit: {
     fontSize: 10,
-    fontWeight: '600',
-    color: '#C2D0D8', // textSecondary token
+    fontWeight: '500',
+    color: colors.textSecondary,
+  },
+  macroFigureLabel: {
+    marginTop: 3,
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: '500',
+    color: colors.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
-  chevron: {
-    marginLeft: 8,
+  selectionCheckbox: {
+    width: 28,
+    marginLeft: -4,
   },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
+  rowSelected: {
+    backgroundColor: colors.primaryTint,
+    borderColor: colors.primary,
+  },
+  logsSection: {
+    gap: 12,
+  },
+  logsSectionDesktop: {
+    marginHorizontal: 0,
+  },
+  mealSections: {
+    gap: 24,
+  },
+  mealSection: {
+    gap: 8,
+  },
+  mealHeader: {
+    minHeight: 32,
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: 32,
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  emptyText: {
+  mealTitle: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+  },
+  mealTotal: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: colors.accent,
+  },
+  mealLogs: {
+    gap: 8,
+  },
+  logRow: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    padding: 12,
+  },
+  logRowHeader: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  logInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  logName: {
     fontSize: 15,
-    color: '#C2D0D8', // textSecondary token
-    marginTop: 12,
+    lineHeight: 20,
+    fontWeight: '500',
+    color: colors.textPrimary,
+  },
+  logQuantity: {
+    marginTop: 3,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '400',
+    fontVariant: ['tabular-nums'],
+    color: colors.textMuted,
+  },
+  emptyLogsState: {
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+  },
+  emptyLogsTitle: {
+    marginTop: 8,
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  emptyLogsText: {
+    marginTop: 4,
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '400',
+    color: colors.textMuted,
     textAlign: 'center',
   },
-  // Modal (matching Dashboard style)
-  modalOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)', // textPrimary with opacity
-  },
-  modalContainerDesktop: {
-    justifyContent: 'center',
+  emptyState: {
     alignItems: 'center',
-    padding: 24,
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    paddingVertical: 48,
   },
-  modalContentDesktop: {
-    width: 560,
-    maxWidth: '100%',
-    borderRadius: 16,
-    borderBottomWidth: 1,
-    maxHeight: '85%',
-    minHeight: 0,
-    flex: 0,
+  emptyTitle: {
+    marginTop: 12,
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  emptyText: {
+    marginTop: 4,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  skeletonContainer: {
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  skeletonContainerDesktop: {
+    paddingHorizontal: 0,
+  },
+  skeletonSummary: {
+    height: 196,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  skeletonFoodRow: {
+    height: 132,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modalOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
   },
   modalContainer: {
     flex: 1,
@@ -723,288 +1150,237 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     pointerEvents: 'box-none',
   },
+  modalContainerDesktop: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
   modalContentWrapper: {
-    backgroundColor: '#111720', // surface token
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingBottom: 32,
-    pointerEvents: 'auto',
-    maxHeight: '90%',
-    minHeight: 420,
-    flex: 1,
-    shadowColor: '#000000', // shadowColor token
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    width: '100%',
+    maxHeight: '88%',
+    backgroundColor: colors.surfaceElevated,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
     borderWidth: 1,
-    borderColor: '#2A3948', // cardBorder token
     borderBottomWidth: 0,
+    borderColor: colors.border,
+    pointerEvents: 'auto',
+    overflow: 'hidden',
+  },
+  modalContentDesktop: {
+    width: 560,
+    maxWidth: '100%',
+    maxHeight: '85%',
+    borderRadius: 12,
+    borderBottomWidth: 1,
   },
   modalHeader: {
+    minHeight: 80,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 18,
+    gap: 12,
+    paddingLeft: 16,
+    paddingRight: 8,
+    paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#2A3948', // cardBorder token
+    borderBottomColor: colors.border,
+  },
+  modalHeading: {
+    flex: 1,
+    minWidth: 0,
   },
   modalTitle: {
-    fontSize: 19,
+    fontSize: 20,
+    lineHeight: 26,
     fontWeight: '700',
-    color: '#F2F6F7', // textPrimary token
-    flex: 1,
-    flexShrink: 1,
+    color: colors.textPrimary,
+  },
+  modalSubtitle: {
+    marginTop: 2,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '400',
+    color: colors.textMuted,
+  },
+  iconButton: {
+    width: 48,
+    height: 48,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    backgroundColor: colors.surfaceElevated,
   },
   modalContent: {
-    maxHeight: 400,
     flexGrow: 0,
   },
   modalContentInner: {
-    padding: 18,
-    flexGrow: 1,
+    padding: 16,
   },
   modalSection: {
-    marginBottom: 20,
+    marginBottom: 24,
   },
   modalLabel: {
+    marginBottom: 8,
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: '600',
-    color: '#F2F6F7', // textPrimary token
-    marginBottom: 6,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    color: colors.textSecondary,
+  },
+  quantityInputWrap: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingRight: 16,
   },
   modalInput: {
-    height: 48,
-    borderWidth: 1,
-    borderColor: '#2A3948', // cardBorder token
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    fontSize: 17,
-    color: '#F2F6F7', // textPrimary token
-    backgroundColor: '#111720', // surface token
-  },
-  previewMacros: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
-  },
-  previewMacro: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  previewMacroValue: {
-    fontSize: 18,
-    fontWeight: '700',
+    flex: 1,
+    minWidth: 0,
+    height: 50,
+    paddingHorizontal: 16,
+    paddingVertical: 0,
+    fontSize: 20,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
+    color: colors.textPrimary,
   },
-  previewMacroUnit: {
-    fontSize: 12,
-    color: '#C2D0D8', // textSecondary token
-    marginTop: 2,
+  quantityInputUnit: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: colors.textMuted,
   },
-  logButton: {
-    marginHorizontal: 18,
-    marginTop: 6,
-    paddingVertical: 14,
-    backgroundColor: '#F2F6F7', // primary token
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  logButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#080B0F',
-  },
-  // Logged Today section (card style matching Dashboard)
-  logsSection: {
-    backgroundColor: '#111720', // surface token
-    borderRadius: 16,
-    marginHorizontal: 16,
-    marginBottom: 12,
-    padding: 14,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+  previewPanel: {
+    padding: 16,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#2A3948', // cardBorder token
+    borderColor: colors.border,
+    borderRadius: 10,
   },
-  logsSectionHeader: {
+  previewMacroRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  logsSectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#F2F6F7', // textPrimary token
-  },
-  logsListContent: {
-    gap: 8,
-    paddingBottom: 4,
-  },
-  emptyLogsText: {
-    fontSize: 15,
-    color: '#C2D0D8', // textSecondary token
-    textAlign: 'center',
-    paddingVertical: 20,
-  },
-  logRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#111720', // surface token
-    borderRadius: 16,
-    padding: 14,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#2A3948', // cardBorder token
-  },
-  // Narrow desktop side panel: stack the row so names never collapse to
-  // one character per line.
-  logRowStacked: {
-    flexDirection: 'column',
     alignItems: 'flex-start',
     gap: 8,
   },
-  logInfoStacked: {
-    width: '100%',
-    marginRight: 0,
-    paddingRight: 28,
+  modalFooter: {
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surfaceElevated,
   },
-  logMacrosStacked: {
-    flexWrap: 'wrap',
-    rowGap: 4,
-  },
-  deleteIconStacked: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-  },
-  logInfo: {
-    flex: 1,
-    marginRight: 12,
-  },
-  logName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#F2F6F7', // textPrimary token
-    flex: 1,
-    flexShrink: 1,
-    flexWrap: 'wrap',
-  },
-  logQuantity: {
-    fontSize: 12,
-    color: '#C2D0D8', // textSecondary token
-    marginTop: 2,
-  },
-  logMacros: {
+  primaryButton: {
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
+    paddingHorizontal: 20,
+    backgroundColor: colors.primary,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 8,
   },
-  logMacroItem: {
+  primaryButtonCompact: {
+    minHeight: 48,
+    flex: 1,
     flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  logMacroValue: {
-    fontSize: 13,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
-  logMacroUnit: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#C2D0D8', // textSecondary token
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  deleteIcon: {
-    marginLeft: 8,
-  },
-  // Selection mode (primary color instead of blue)
-  selectionCount: {
-    fontSize: 15,
-    color: '#F2F6F7', // primary token
-    fontWeight: '600',
-  },
-  foodRowSelected: {
-    backgroundColor: '#241A0A', // flameTint token
-    borderWidth: 2,
-    borderColor: '#F2F6F7', // primary token
-  },
-  logRowSelected: {
-    backgroundColor: '#241A0A', // flameTint token
-    borderWidth: 2,
-    borderColor: '#F2F6F7', // primary token
-  },
-  selectionCheckbox: {
-    width: 32,
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    backgroundColor: colors.primary,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 8,
+  },
+  primaryButtonText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '600',
+    color: colors.ground,
+  },
+  secondaryButton: {
+    minHeight: 48,
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+  },
+  secondaryButtonText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  destructiveButton: {
+    minHeight: 48,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    backgroundColor: colors.destructiveTint,
+    borderWidth: 1,
+    borderColor: colors.destructive,
+    borderRadius: 8,
+  },
+  destructiveButtonText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
   selectionActionBar: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    flexDirection: 'row',
-    backgroundColor: '#111720', // surface token
+    backgroundColor: colors.surfaceElevated,
     borderTopWidth: 1,
-    borderTopColor: '#2A3948', // cardBorder token
+    borderTopColor: colors.border,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    paddingBottom: 28,
+    paddingTop: 12,
+    paddingBottom: 16,
+  },
+  selectionActionContent: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    gap: 8,
+  },
+  selectionActionStatus: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  selectionActionButtons: {
+    flexDirection: 'row',
     gap: 12,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
   },
-  selectionActionCancel: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#2A3948', // cardBorder token
-    backgroundColor: '#111720',
-    alignItems: 'center',
+  interactiveHover: {
+    backgroundColor: colors.surfaceHover,
+    borderColor: colors.borderStrong,
   },
-  selectionActionCancelText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#F2F6F7', // textPrimary token
+  interactiveFocus: {
+    borderColor: colors.textPrimary,
   },
-  selectionActionDelete: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    backgroundColor: '#FF6B5E', // destructive red
-    alignItems: 'center',
+  interactivePressed: {
+    opacity: 0.86,
   },
-  selectionActionDeleteText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#080B0F',
-  },
-  selectionActionLog: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    backgroundColor: '#F2F6F7', // primary token
-    alignItems: 'center',
-  },
-  selectionActionLogText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#080B0F',
+  interactiveDisabled: {
+    opacity: 0.45,
   },
 });

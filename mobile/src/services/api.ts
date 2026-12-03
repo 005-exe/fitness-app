@@ -153,7 +153,20 @@ export const api = {
 import type { Food, FoodLog, DailySummary, DailyGoals, Recipe, Workout, Exercise, StreakData, RestDay } from '../types';
 
 export const foodApi = {
-  list: (params?: { search?: string; category?: string }) => api.get<Food[]>('/foods', params),
+  list: (params?: { search?: string; category?: string; limit?: number; offset?: number }) => {
+    const search = params?.search?.trim();
+    // Return empty array without calling API when search is empty/whitespace
+    if (search === '') {
+      return Promise.resolve([] as Food[]);
+    }
+    // Match backend validation (limit is an int 1-100, offset an int >= 0)
+    const limit = Math.min(100, Math.max(1, Math.floor(params?.limit ?? 50)));
+    const offset = Math.max(0, Math.floor(params?.offset ?? 0));
+    const parts = [`limit=${limit}`, `offset=${offset}`];
+    if (search) parts.push(`search=${encodeURIComponent(search)}`);
+    if (params?.category) parts.push(`category=${encodeURIComponent(params.category)}`);
+    return api.get<Food[]>(`/foods?${parts.join('&')}`);
+  },
   get: (id: number) => api.get<Food>(`/foods/${id}`),
   log: (data: { food_id: number; quantity_grams: number; meal_type: string; date: string }) =>
     api.post<FoodLog>('/food-logs', data),

@@ -1,5 +1,5 @@
-/// 30-day contribution grid with legend, mirroring the dashboard's
-/// `Last 30 Days` section.
+/// 30-day contribution grid with legend. The grid reflows from 5 wide cells
+/// on narrow phones to 10 on desktop and expands to fill the panel.
 library;
 
 import 'package:flutter/material.dart';
@@ -27,55 +27,74 @@ class ActivityGrid extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const Text('Last 30 Days', style: AppText.sectionTitle),
+        const Text('Last 30 days', style: AppText.sectionTitle),
         const SizedBox(height: 4),
         const Text(
-          "Rest days don't break your streak",
-          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+          'Workouts and recovery both keep your streak alive',
+          style: AppText.caption,
         ),
         const SizedBox(height: 10),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
+        const Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.sm,
           children: <Widget>[
             _LegendItem(color: AppColors.workoutDone, label: 'Workout'),
-            _LegendItem(color: AppColors.restDay, label: 'Rest Day'),
-            _LegendItem(color: AppColors.trackEmpty, label: 'No Activity'),
+            _LegendItem(color: AppColors.restDay, label: 'Rest day'),
+            _LegendItem(color: AppColors.gridLine, label: 'No activity'),
           ],
         ),
         const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceSubtle,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(color: AppColors.border),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: AppColors.textPrimary.withValues(alpha: 0.05),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final int columns;
+            if (constraints.maxWidth >= 720) {
+              columns = 10;
+            } else if (constraints.maxWidth < 320) {
+              columns = 5;
+            } else {
+              columns = 6;
+            }
+            final int rows = (days.length / columns).ceil();
+
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: AppDecor.card(color: AppColors.surface),
+              child: Column(
+                children: <Widget>[
+                  for (int row = 0; row < rows; row++) ...<Widget>[
+                    if (row > 0) const SizedBox(height: 6),
+                    Row(
+                      children: <Widget>[
+                        for (int col = 0; col < columns; col++) ...<Widget>[
+                          if (col > 0) const SizedBox(width: 6),
+                          Expanded(
+                            child: Builder(
+                              builder: (BuildContext cellContext) {
+                                final int index = row * columns + col;
+                                if (index >= days.length) {
+                                  return const AspectRatio(
+                                    aspectRatio: 1,
+                                    child: SizedBox.shrink(),
+                                  );
+                                }
+                                final String date = days[index];
+                                return _GridCell(
+                                  date: date,
+                                  status: activityByDate[date] ??
+                                      DayStatus.none,
+                                  isToday: date == todayStr,
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ),
-          child: Column(
-            children: <Widget>[
-              for (int row = 0; row < 5; row++)
-                Padding(
-                  padding: EdgeInsets.only(bottom: row == 4 ? 0 : 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      for (int col = 0; col < 6; col++)
-                        _GridCell(
-                          date: days[row * 6 + col],
-                          status: activityByDate[days[row * 6 + col]] ??
-                              DayStatus.none,
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
+            );
+          },
         ),
       ],
     );
@@ -83,10 +102,15 @@ class ActivityGrid extends StatelessWidget {
 }
 
 class _GridCell extends StatelessWidget {
-  const _GridCell({required this.date, required this.status});
+  const _GridCell({
+    required this.date,
+    required this.status,
+    required this.isToday,
+  });
 
   final String date;
   final DayStatus status;
+  final bool isToday;
 
   @override
   Widget build(BuildContext context) {
@@ -98,33 +122,51 @@ class _GridCell extends StatelessWidget {
       case DayStatus.workout:
         background = AppColors.workoutDone;
         foreground = AppColors.textOnDark;
-        label = 'Workout';
+        label = 'Workout completed';
       case DayStatus.rest:
         background = AppColors.restDay;
         foreground = AppColors.textOnDark;
-        label = 'Rest Day';
+        label = 'Rest day';
       case DayStatus.none:
-        background = AppColors.trackEmpty;
-        foreground = AppColors.textPrimary;
+        background = AppColors.canvas;
+        foreground = AppColors.textSecondary;
         label = 'No activity';
     }
 
-    return GestureDetector(
-      onTap: () => _showCellDialog(context, label),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
+    return Tooltip(
+      message: '${DateFormat('MMMM d').format(DateTime.parse(date))} · $label',
+      waitDuration: const Duration(milliseconds: 400),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Material(
           color: background,
           borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          DateFormat('d').format(DateTime.parse(date)),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: foreground,
+          child: InkWell(
+            onTap: () => _showCellDialog(context, label),
+            onLongPress: () => _showCellDialog(context, label),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            hoverColor: AppColors.textPrimary.withValues(alpha: 0.08),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(
+                  color: isToday ? AppColors.textPrimary : AppColors.border,
+                  width: isToday ? 2 : 1,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                DateFormat('d').format(DateTime.parse(date)),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: foreground,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -139,6 +181,7 @@ class _GridCell extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
+          side: const BorderSide(color: AppColors.border),
         ),
         title: Text(
           DateFormat('MMMM d, yyyy').format(DateTime.parse(date)),
@@ -184,7 +227,7 @@ class _LegendItem extends StatelessWidget {
             height: 12,
             decoration: BoxDecoration(
               color: color,
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(3),
             ),
           ),
           const SizedBox(width: 8),

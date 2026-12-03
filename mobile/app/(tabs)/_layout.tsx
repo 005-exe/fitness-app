@@ -14,8 +14,8 @@ export default function TabLayout() {
   const { isDesktop } = useBreakpoint();
 
   // Safe-area-aware tab bar height & padding on phones.
-  const tabBarHeight = 54 + insets.bottom;
-  const tabBarPaddingBottom = Math.max(insets.bottom, 6);
+  const tabBarHeight = 64 + insets.bottom;
+  const tabBarPaddingBottom = Math.max(insets.bottom, 8);
 
   const tabs = (
     <Tabs
@@ -29,7 +29,7 @@ export default function TabLayout() {
               borderTopWidth: 1,
               borderTopColor: colors.border,
               height: tabBarHeight,
-              paddingTop: 6,
+              paddingTop: 8,
               paddingBottom: tabBarPaddingBottom,
             },
         tabBarItemStyle: {
@@ -136,7 +136,9 @@ const styles = StyleSheet.create({
   tabLabel: {
     ...typography.labelSmall,
     fontSize: 11,
+    fontWeight: '600',
     letterSpacing: 0.2,
+    textTransform: 'none',
     marginTop: 2,
   },
 });

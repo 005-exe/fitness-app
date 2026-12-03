@@ -190,7 +190,7 @@ void main() {
     await tester.pumpWidget(host(const DashboardScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('BEST STREAK'), findsOneWidget);
+    expect(find.text('BEST EVER'), findsOneWidget);
     expect(find.text('CURRENT STREAK'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -201,7 +201,7 @@ void main() {
     await tester.pumpWidget(host(const FoodScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Logged Today'), findsOneWidget);
+    expect(find.text("Today's log"), findsOneWidget);
     expect(find.text('Oats'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -212,7 +212,7 @@ void main() {
     await tester.pumpWidget(host(const RecipesScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Saved Recipes'), findsOneWidget);
+    expect(find.text('Saved recipes'), findsOneWidget);
     expect(find.text('Protein Pancakes'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -230,6 +230,8 @@ void main() {
 
   testWidgets('Profile screen renders', (WidgetTester tester) async {
     await tester.pumpWidget(host(const ProfileScreen()));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
     expect(find.text('Reset Schedule to Default'), findsOneWidget);

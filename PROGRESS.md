@@ -453,3 +453,17 @@ npx expo start -c
 4. Workouts + Profile reflow + responsive sheets.
 5. Vercel configs (`vercel.json` in both app roots with `/api/*` proxy placeholder + SPA rewrite), web shell polish, builds.
 6. Visual capture at 390px/1440px, fix batch, finish review, DESIGN.md, final docs.
+
+---
+
+## Training-Log UI Pass — 2026-12-03 — DONE (static verification)
+
+User pinned the training-log direction in `.impeccable/surfaces/mobile-app-tabs.md`: current streak dominates, flat high-contrast surfaces, weighted type, tabular metrics, no gradients. Applied across all five tabs in both apps.
+
+**NEW:** `mobile/src/design/Primitives.tsx` (`Interactive`, `SectionHeading`, `Panel`); `DESIGN.md` (design/verification record).
+
+**MODIFIED — Expo:** dashboard/streak hero/heatmap/goals; food, recipes, workouts, profile; shared modal controls; desktop rail and tab bar; design tokens. APIs, storage, navigation, forms, multi-select, schedule logic, and prior bug fixes preserved.
+
+**MODIFIED — Flutter:** design tokens/theme, dashboard, streak hero, activity grid, nutrition/workout cards, food rows/sheet, recipes, workouts, profile, desktop rail, shared card/control/scaffold primitives, and smoke tests updated to the new labels/layout. No server/backend files touched.
+
+**VERIFIED:** `npx tsc --noEmit` clean in `mobile`; `flutter analyze` clean and `flutter test` all 11 passing in `fitness_app_flutter`. Visual capture on phone/browser is still the remaining manual demo check.

@@ -1,147 +1,275 @@
-/**
- * StreakHero — Monumental grid-constructed streak counter.
- * Terracotta accent plane earned by the streak counter.
- * Split-flap donation: per-character flip on streak change.
- * Display Large (56px), monospace, tabular figures.
- * 360dp width fit. 48x48dp touch targets.
- */
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import dayjs from 'dayjs';
+import { colors, shape, spacing, typography } from './tokens';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { tokens } from './tokens';
-
-const { colors, typography, spacing, shape, motion } = tokens;
+export type ActivityStatus = 'workout' | 'rest' | 'none';
 
 interface StreakHeroProps {
   currentStreak: number;
   longestStreak: number;
-  animate?: boolean; // Trigger split-flap animation on change
+  activityByDate?: Record<string, ActivityStatus>;
+  expanded?: boolean;
 }
 
-interface DigitProps {
-  value: number;
-  animate?: boolean;
-  delay?: number;
-}
-
-const Digit: React.FC<DigitProps> = ({ value, animate = false, delay = 0 }) => {
-  const [displayValue, setDisplayValue] = useState(value);
-
-  useEffect(() => {
-    if (animate && displayValue !== value) {
-      // Split-flap animation: flip through intermediate values
-      const startValue = displayValue;
-      const endValue = value;
-      const direction = endValue > startValue ? 1 : -1;
-      const steps = Math.abs(endValue - startValue);
-
-      // Quick flip through each intermediate number
-      let currentStep = 0;
-      const flipInterval = setInterval(() => {
-        currentStep++;
-        const nextValue = startValue + direction * Math.min(currentStep, steps);
-        setDisplayValue(nextValue);
-        if (currentStep >= steps) {
-          clearInterval(flipInterval);
-          setDisplayValue(endValue);
-        }
-      }, motion.duration.splitFlap);
-
-      return () => clearInterval(flipInterval);
-    } else {
-      setDisplayValue(value);
-    }
-  }, [value, animate, displayValue]);
-
-  return (
-    <Text style={[typography.displayLarge, { color: colors.textPrimary }]}>
-      {displayValue.toString().padStart(2, '0')}
-    </Text>
-  );
-};
-
-export const StreakHero: React.FC<StreakHeroProps> = ({
+/** Fire-led consistency hero. Amber belongs to the current streak only. */
+export function StreakHero({
   currentStreak,
   longestStreak,
-  animate = false,
-}) => {
-  // Split current streak into digits for per-character flip
-  const currentDigits = currentStreak.toString().padStart(2, '0').split('').map(Number);
-  const longestDigits = longestStreak.toString().padStart(2, '0').split('').map(Number);
+  activityByDate = {},
+  expanded = false,
+}: StreakHeroProps) {
+  const last7Days = Array.from({ length: 7 }, (_, index) =>
+    dayjs().subtract(6 - index, 'day'),
+  );
+  const weeklyWorkouts = last7Days.filter(
+    (date) => activityByDate[date.format('YYYY-MM-DD')] === 'workout',
+  ).length;
+  const weeklyRestDays = last7Days.filter(
+    (date) => activityByDate[date.format('YYYY-MM-DD')] === 'rest',
+  ).length;
 
   return (
-    <View style={styles.container}>
-      {/* Terracotta Accent Plane — earned by streak counter */}
-      <View style={styles.accentPlane}>
-        {/* Current Streak — Monumental */}
-        <View style={styles.streakColumn}>
-          <View style={styles.digitRow}>
-            {currentDigits.map((digit, i) => (
-              <Digit key={i} value={digit} animate={animate} delay={i * 50} />
-            ))}
+    <View style={[styles.hero, expanded && styles.heroExpanded]}>
+      <View style={styles.summaryRow}>
+        <View style={styles.currentGroup}>
+          <Ionicons
+            name="flame"
+            size={expanded ? 76 : 58}
+            color={colors.accent}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+          <View style={styles.currentCopy}>
+            <Text
+              style={[styles.currentValue, expanded && styles.currentValueExpanded]}
+              accessibilityLabel={`${currentStreak} day current streak`}
+            >
+              {currentStreak}
+            </Text>
+            <Text style={styles.currentLabel}>CURRENT STREAK</Text>
+            <Text style={styles.currentUnit}>
+              {currentStreak === 1 ? 'day in motion' : 'days in motion'}
+            </Text>
           </View>
-          <Text style={styles.streakLabel}>CURRENT STREAK</Text>
-          <Text style={styles.streakSubtext}>
-            {currentStreak === 1 ? 'day' : 'days'}
-          </Text>
         </View>
 
-        {/* Divider — grid line */}
-        <View style={styles.divider} />
-
-        {/* Best Streak — Monumental */}
-        <View style={styles.streakColumn}>
-          <View style={styles.digitRow}>
-            {longestDigits.map((digit, i) => (
-              <Digit key={i} value={digit} animate={animate} delay={i * 50} />
-            ))}
+        <View style={styles.bestGroup}>
+          <Text style={styles.bestLabel}>BEST EVER</Text>
+          <View style={styles.bestValueRow}>
+            <Text style={[styles.bestValue, expanded && styles.bestValueExpanded]}>
+              {longestStreak}
+            </Text>
+            <Text style={styles.bestUnit}>{longestStreak === 1 ? 'day' : 'days'}</Text>
           </View>
-          <Text style={styles.streakLabel}>BEST STREAK</Text>
-          <Text style={styles.streakSubtext}>ALL-TIME</Text>
+          <Text style={styles.bestCaption}>all-time record</Text>
+        </View>
+      </View>
+
+      <View style={styles.weekSection}>
+        <View style={styles.weekHeader}>
+          <Text style={styles.weekTitle}>LAST 7 DAYS</Text>
+          <Text style={styles.weekRecap}>
+            {weeklyWorkouts} {weeklyWorkouts === 1 ? 'workout' : 'workouts'} · {weeklyRestDays} rest
+          </Text>
+        </View>
+        <View style={styles.weekRow}>
+          {last7Days.map((date) => {
+            const key = date.format('YYYY-MM-DD');
+            const status = activityByDate[key] ?? 'none';
+            const isToday = key === dayjs().format('YYYY-MM-DD');
+            const icon =
+              status === 'workout'
+                ? 'flame'
+                : status === 'rest'
+                  ? 'shield-outline'
+                  : 'remove';
+            const iconColor =
+              status === 'workout'
+                ? colors.primaryCompleted
+                : status === 'rest'
+                  ? colors.restDay
+                  : colors.textMuted;
+
+            return (
+              <View key={key} style={styles.dayColumn}>
+                <View
+                  style={[
+                    styles.dayBadge,
+                    status === 'workout' && styles.workoutBadge,
+                    status === 'rest' && styles.restBadge,
+                    isToday && styles.todayBadge,
+                  ]}
+                >
+                  <Ionicons name={icon} size={expanded ? 18 : 16} color={iconColor} />
+                </View>
+                <Text style={[styles.dayLabel, isToday && styles.todayLabel]}>
+                  {date.format('ddd').slice(0, 1)}
+                </Text>
+              </View>
+            );
+          })}
         </View>
       </View>
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
+  hero: {
     width: '100%',
-  },
-  accentPlane: {
-    backgroundColor: colors.accentTint,
-    borderRadius: shape.radius.xl,
-    padding: spacing.lg,
-    paddingHorizontal: spacing.xl,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    minHeight: 120,
+    borderRadius: shape.radius.card,
+    padding: spacing.md,
   },
-  streakColumn: {
-    alignItems: 'center',
-    flex: 1,
+  heroExpanded: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
   },
-  digitRow: {
+  summaryRow: {
     flexDirection: 'row',
-    gap: 4,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
-  streakLabel: {
-    ...typography.labelSmall,
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
+  currentGroup: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
-  streakSubtext: {
-    ...typography.bodyMedium,
+  currentCopy: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  currentValue: {
+    ...typography.displayLarge,
+    fontSize: 64,
+    lineHeight: 66,
+    color: colors.textPrimary,
+  },
+  currentValueExpanded: {
+    fontSize: 88,
+    lineHeight: 90,
+  },
+  currentLabel: {
+    ...typography.labelMedium,
+    color: colors.accent,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    marginTop: 2,
+  },
+  currentUnit: {
+    ...typography.bodySmall,
     color: colors.textSecondary,
     marginTop: 2,
   },
-  divider: {
-    width: 1,
-    height: '60%',
-    backgroundColor: colors.gridLine,
-    marginHorizontal: spacing.lg,
+  bestGroup: {
+    flexShrink: 0,
+    minWidth: 86,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    paddingLeft: spacing.sm,
+    borderLeftWidth: 1,
+    borderLeftColor: colors.gridLine,
+  },
+  bestLabel: {
+    ...typography.labelSmall,
+    color: colors.textSecondary,
+    letterSpacing: 0.8,
+  },
+  bestValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.xs,
+  },
+  bestValue: {
+    ...typography.displaySmall,
+    color: colors.textPrimary,
+  },
+  bestValueExpanded: {
+    fontSize: 40,
+    lineHeight: 44,
+  },
+  bestUnit: {
+    ...typography.bodySmall,
+    color: colors.textSecondary,
+    fontWeight: '600',
+  },
+  bestCaption: {
+    ...typography.bodySmall,
+    fontSize: 11,
+    color: colors.textMuted,
+  },
+  weekSection: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.gridLine,
+  },
+  weekHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  weekTitle: {
+    ...typography.labelSmall,
+    color: colors.textSecondary,
+    letterSpacing: 0.7,
+  },
+  weekRecap: {
+    ...typography.bodySmall,
+    fontSize: 12,
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  weekRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  dayColumn: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  dayBadge: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.ground,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: shape.radius.md,
+  },
+  workoutBadge: {
+    backgroundColor: colors.primaryTint,
+    borderColor: colors.primaryCompleted,
+  },
+  restBadge: {
+    backgroundColor: colors.restDayTint,
+    borderColor: colors.restDay,
+  },
+  todayBadge: {
+    borderWidth: 2,
+    borderColor: colors.textPrimary,
+  },
+  dayLabel: {
+    ...typography.labelSmall,
+    fontSize: 10,
+    color: colors.textMuted,
+    letterSpacing: 0,
+  },
+  todayLabel: {
+    color: colors.textPrimary,
   },
 });

@@ -5,10 +5,11 @@
  * logic changes are needed.
  */
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { colors, spacing, typography, shape, breakpoints } from '../design/tokens';
+import { Interactive } from '../design/Primitives';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -33,7 +34,9 @@ export function DesktopRail() {
   return (
     <View style={styles.rail}>
       <View style={styles.brand}>
-        <View style={styles.brandMark} />
+        <View style={styles.brandMark}>
+          <Ionicons name="barbell" size={20} color={colors.textInverse} />
+        </View>
         <View>
           <Text style={styles.brandName}>FITNESS</Text>
           <Text style={styles.brandSub}>TRAINING LOG</Text>
@@ -48,11 +51,11 @@ export function DesktopRail() {
         {ITEMS.map((item) => {
           const selected = pathname === item.path;
           return (
-            <TouchableOpacity
+            <Interactive
               key={item.path}
               onPress={() => router.push(item.path)}
-              activeOpacity={0.8}
               style={[styles.navItem, selected && styles.navItemActive]}
+              hoverStyle={styles.navItemHover}
               accessibilityRole="link"
               accessibilityState={{ selected }}
               accessibilityLabel={item.label}
@@ -65,8 +68,7 @@ export function DesktopRail() {
               <Text style={[styles.navLabel, selected && styles.navLabelActive]}>
                 {item.label}
               </Text>
-              {selected && <View style={styles.activeBar} />}
-            </TouchableOpacity>
+            </Interactive>
           );
         })}
       </View>
@@ -107,15 +109,18 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   brandMark: {
-    width: 12,
-    height: 32,
-    borderRadius: 2,
+    width: 38,
+    height: 38,
+    borderRadius: shape.radius.md,
     backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   brandName: {
     ...typography.titleLarge,
     color: colors.textPrimary,
-    letterSpacing: 2,
+    fontWeight: '800',
+    letterSpacing: 1.5,
   },
   brandSub: {
     ...typography.labelSmall,
@@ -137,30 +142,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: 'transparent',
     borderRadius: shape.radius.lg,
-    position: 'relative',
   },
   navItemActive: {
     backgroundColor: colors.primaryTint,
+    borderColor: colors.primary,
+  },
+  navItemHover: {
+    backgroundColor: colors.surfaceHover,
+    borderColor: colors.borderStrong,
   },
   navLabel: {
     ...typography.bodyLarge,
     color: colors.textSecondary,
+    fontWeight: '500',
   },
   navLabelActive: {
     color: colors.textPrimary,
     fontWeight: '700',
-  },
-  activeBar: {
-    position: 'absolute',
-    left: 0,
-    top: 12,
-    bottom: 12,
-    width: 3,
-    borderRadius: 2,
-    backgroundColor: colors.primary,
   },
   footer: {
     marginTop: 'auto',

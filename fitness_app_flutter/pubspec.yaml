@@ -33,6 +33,9 @@ dependencies:
   # Date/Time
   intl: 0.20.3
 
+  # App Info
+  package_info_plus: 8.3.0
+
   # Utilities
   equatable: 2.1.0
   collection: 1.19.1

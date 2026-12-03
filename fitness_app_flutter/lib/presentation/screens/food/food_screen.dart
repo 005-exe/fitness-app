@@ -195,10 +195,11 @@ class _FoodScreenState extends ConsumerState<FoodScreen> {
 
     return PageScaffold(
       scrollable: false,
+      title: 'Food log',
       child: Column(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            padding: const EdgeInsets.only(bottom: 20),
             child: AppCard(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(
@@ -218,7 +219,7 @@ class _FoodScreenState extends ConsumerState<FoodScreen> {
                         color: AppColors.textPrimary,
                       ),
                       decoration: const InputDecoration(
-                        hintText: 'Search foods...',
+                        hintText: 'Search the food library',
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
@@ -233,17 +234,16 @@ class _FoodScreenState extends ConsumerState<FoodScreen> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              padding: const EdgeInsets.only(bottom: 100),
               children: <Widget>[
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
                       Row(
                         children: <Widget>[
                           const Expanded(
                             child: Text(
-                              'Logged Today',
+                              "Today's log",
                               style: AppText.sectionTitle,
                             ),
                           ),
@@ -304,7 +304,17 @@ class _FoodScreenState extends ConsumerState<FoodScreen> {
                               },
                             ),
                           ),
-                    ],
+                  ],
+                ),
+                const SizedBox(height: 24),
+                SectionHeader(
+                  title: 'Food library',
+                  subtitle: 'Nutrition per 100 g · hold to multi-select',
+                  trailing: Text(
+                    selectingFoods
+                        ? '${_selectedFoodIds.length} selected'
+                        : '${foods.length} foods',
+                    style: AppText.label,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -386,7 +396,7 @@ class _FoodScreenState extends ConsumerState<FoodScreen> {
           if (_mode == _SelectionMode.deleteLogs)
             _SelectionBar(
               cancelLabel: 'Cancel',
-              actionLabel: 'Delete Selected (${_selectedLogIds.length})',
+              actionLabel: 'Delete selected (${_selectedLogIds.length})',
               actionColor: AppColors.destructive,
               onCancel: _clearSelection,
               onAction: _deleteSelectedLogs,
@@ -394,8 +404,8 @@ class _FoodScreenState extends ConsumerState<FoodScreen> {
           if (_mode == _SelectionMode.logFoods)
             _SelectionBar(
               cancelLabel: 'Cancel',
-              actionLabel: 'Log Selected (${_selectedFoodIds.length})',
-              actionColor: AppColors.textPrimary,
+              actionLabel: 'Log selected (${_selectedFoodIds.length})',
+              actionColor: AppColors.primary,
               onCancel: _clearSelection,
               onAction: _logSelectedFoods,
             ),
@@ -480,11 +490,12 @@ class _LogFoodSheetState extends State<_LogFoodSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(
+          borderRadius: const BorderRadius.vertical(
             top: Radius.circular(AppRadius.xl),
           ),
+          border: Border.all(color: AppColors.border),
         ),
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
         child: Column(
@@ -536,7 +547,7 @@ class _LogFoodSheetState extends State<_LogFoodSheet> {
             ),
             const SizedBox(height: 24),
             PrimaryButton(
-              label: 'Log Food',
+              label: 'Log food',
               onPressed: () => Navigator.of(context).pop(_grams),
             ),
           ],
