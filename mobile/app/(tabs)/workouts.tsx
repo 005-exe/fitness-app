@@ -113,11 +113,25 @@ export default function WorkoutsScreen() {
   const todayStr = today();
 
   // --- Schedule sanitization on mount: enforce exactly 7 days (Day 1–Day 7) ---
+  // Also ensure workout days (Push/Legs/Pull) have premade exercises; if file-backed
+  // storage has a valid label structure but empty exercises, rehydrate from INITIAL_SCHEDULE.
   useEffect(() => {
     if (!scheduleLoaded) return;
     const hasCorrectLength = schedule.length === 7;
     const hasCorrectLabels = schedule.every((d, i) => d.label === `Day ${i + 1}` && d.dayOfWeek === i);
-    if (!hasCorrectLength || !hasCorrectLabels) {
+    // Workout days that should have premade exercises: Day 1 (Push), Day 3 (Legs), Day 5 (Pull)
+    const workoutDayIndices = [0, 2, 4];
+    const hasPremadeExercises = workoutDayIndices.every((i) => {
+      const day = schedule[i];
+      return day && !day.isRestDay && day.exercises && day.exercises.length > 0;
+    });
+    if (!hasCorrectLength || !hasCorrectLabels || !hasPremadeExercises) {
+      console.warn('[schedule] Sanitization triggered: resetting to INITIAL_SCHEDULE', {
+        hasCorrectLength,
+        hasCorrectLabels,
+        hasPremadeExercises,
+        schedule: schedule.map((d) => ({ label: d.label, isRestDay: d.isRestDay, exerciseCount: d.exercises?.length })),
+      });
       setSchedule(INITIAL_SCHEDULE);
       setExpandedDayIndex(null);
       setSwapSourceIndex(null);
@@ -321,15 +335,16 @@ export default function WorkoutsScreen() {
     setSchedule((prev) => {
       const day = prev[dayIndex];
       if (day.isRestDay) {
-        // Switch to Training Day - default to Push focus with empty exercises
+        // Switch to Training Day - apply Push premade template by default
+        const pushTemplate = PREMADE_TEMPLATES.Push;
         return prev.map((d, i) =>
           i === dayIndex
             ? {
                 ...d,
                 isRestDay: false,
                 focus: 'Push',
-                color: '#FF6B35',
-                exercises: [],
+                color: '#16A34A', // workoutDone token
+                exercises: pushTemplate,
               }
             : d
         );
@@ -341,7 +356,7 @@ export default function WorkoutsScreen() {
                 ...d,
                 isRestDay: true,
                 focus: 'Rest',
-                color: '#8E8E93',
+                color: '#3B82F6', // restDay token
                 exercises: [],
               }
             : d
@@ -436,6 +451,9 @@ export default function WorkoutsScreen() {
     const isSwapSource = swapSourceIndex === index;
     const isCurrentDay = index === currentDayIndex;
 
+    // Determine dot color: green for workout days, blue for rest days
+    const dotColor = item.isRestDay ? '#3B82F6' : '#16A34A';
+
     return (
       <View
         key={index}
@@ -457,27 +475,25 @@ export default function WorkoutsScreen() {
             <View
               style={[
                 styles.dayColorDot,
-                { backgroundColor: item.color },
+                { backgroundColor: dotColor },
                 item.isRestDay && styles.dayColorDotRest,
               ]}
             />
             <View style={styles.dayInfo}>
               <Text style={styles.dayLabel}>{item.label}</Text>
-              <Text style={styles.dayFullLabel}>{item.fullLabel} | {item.focus}</Text>
             </View>
           </View>
           <View style={styles.dayCardRight}>
-            <Text style={[styles.dayFocus, { color: item.color }]}>{item.focus}</Text>
+            <Text style={[styles.dayFocus, { color: dotColor }]}>{item.focus}</Text>
             {!item.isRestDay && exerciseCount > 0 && (
               <Text style={styles.exerciseCount}>{exerciseCount} exercise{exerciseCount > 1 ? 's' : ''}</Text>
             )}
             {!isCurrentDay && (
-              <Text style={styles.notCurrentDayBadge}>Active: {schedule[currentDayIndex]?.label ?? `Day ${currentDayIndex + 1}`}</Text>
+              <Text style={styles.notCurrentDayBadge}>{schedule[currentDayIndex]?.label ?? `Day ${currentDayIndex + 1}`}</Text>
             )}
             <Ionicons
               name={isExpanded ? 'chevron-up' : 'chevron-down'}
               size={22}
-              color="#8E8E93"
               style={styles.chevron}
             />
           </View>
@@ -546,7 +562,7 @@ export default function WorkoutsScreen() {
                           <Text
                             style={[
                               styles.exerciseName,
-                              { flex: 1, color: '#1C1C1E', fontSize: 15, fontWeight: '600' },
+                              { flex: 1, fontSize: 15, fontWeight: '600' },
                             ]}
                             numberOfLines={1}
                             ellipsizeMode="tail"
@@ -572,7 +588,7 @@ export default function WorkoutsScreen() {
                             style={styles.actionIcon}
                             onPress={() => editExerciseSetsReps(index, exIdx)}
                           >
-                            <Ionicons name="create-outline" size={20} color="#007AFF" />
+                            <Ionicons name="create-outline" size={20} color="#0F172A" />
                           </TouchableOpacity>
                           <TouchableOpacity
                             style={styles.actionIcon}
@@ -650,7 +666,7 @@ export default function WorkoutsScreen() {
                               style={styles.actionIcon}
                               onPress={() => editExerciseSetsReps(index, exIdx)}
                             >
-                              <Ionicons name="create-outline" size={20} color="#007AFF" />
+                              <Ionicons name="create-outline" size={20} color="#0F172A" />
                             </TouchableOpacity>
                             <TouchableOpacity
                               style={styles.actionIcon}
@@ -666,7 +682,7 @@ export default function WorkoutsScreen() {
                       style={styles.addButtonSecondary}
                       onPress={() => openPickerForDay(index)}
                     >
-                      <Ionicons name="add" size={18} color="#007AFF" />
+                      <Ionicons name="add" size={18} color="#0F172A" />
                       <Text style={styles.addButtonSecondaryText}>+ Add Exercise</Text>
                     </TouchableOpacity>
                     {/* Premade Template Buttons */}
@@ -780,7 +796,7 @@ export default function WorkoutsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#F5F6F8', // Dashboard canvas token
     paddingTop: 12,
   },
   skeletonContainer: {
@@ -791,7 +807,7 @@ const styles = StyleSheet.create({
     height: 140,
     marginBottom: 12,
     borderRadius: 12,
-    backgroundColor: '#E5E5EA',
+    backgroundColor: '#E2E8F0', // trackEmpty / cardBorder token
   },
   // Header
   header: {
@@ -803,7 +819,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#1C1C1E',
+    color: '#0F172A', // textPrimary token
   },
   headerActions: {
     flexDirection: 'row',
@@ -820,28 +836,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: '#FFF',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
+    backgroundColor: '#FFFFFF', // surface token
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0', // cardBorder token
   },
   swapBannerText: {
     fontSize: 14,
-    color: '#1C1C1E',
+    color: '#0F172A', // textPrimary token
   },
   swapBannerHighlight: {
     fontWeight: '700',
-    color: '#007AFF',
+    color: '#3B82F6', // restDay token (blue for informative highlight)
   },
   swapCancelButton: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#F5F6F8', // canvas token
     borderRadius: 8,
   },
   swapCancelText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#0F172A', // textPrimary token (primary UI)
   },
   // Schedule scroll
   scheduleScroll: {
@@ -849,37 +865,37 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   scheduleContent: {
-    gap: 10,
+    gap: 12, // section vertical gap token
     paddingBottom: 8,
   },
   // Day Card
   dayCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E5E5EA',
+    backgroundColor: '#FFFFFF', // surface token
+    borderRadius: 16, // card radius token
+    padding: 14, // card internal padding token
+    shadowColor: '#0F172A', // shadowColor token
+    shadowOffset: { width: 0, height: 2 }, // shadowOffset token
+    shadowOpacity: 0.05, // shadowOpacity token
+    shadowRadius: 8, // shadowRadius token
+    elevation: 2, // elevation token
+    borderWidth: 1, // border on all cards
+    borderColor: '#E2E8F0', // cardBorder token
   },
   dayCardExpanded: {
-    paddingBottom: 16,
-    shadowColor: '#000',
+    paddingBottom: 14,
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
   },
   dayCardRest: {
-    backgroundColor: '#FAFAFA',
+    // Rest days use same white surface as workout days; only dot color differentiates
   },
   dayCardSwapSource: {
-    borderWidth: 3,
-    borderColor: '#34C759',
-    backgroundColor: '#F0FFF4',
+    borderWidth: 2,
+    borderColor: '#16A34A', // workoutDone token
+    backgroundColor: '#F0FDF4', // subtle green tint
   },
   dayCardHeader: {
     flexDirection: 'row',
@@ -898,19 +914,14 @@ const styles = StyleSheet.create({
   },
   dayColorDotRest: {
     borderWidth: 2,
-    borderColor: '#8E8E93',
+    borderColor: '#3B82F6', // restDay token
     backgroundColor: 'transparent',
   },
   dayInfo: {},
   dayLabel: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1C1C1E',
-  },
-  dayFullLabel: {
-    fontSize: 13,
-    color: '#8E8E93',
-    marginTop: 1,
+    color: '#0F172A', // textPrimary token
   },
   dayCardRight: {
     flexDirection: 'row',
@@ -923,8 +934,9 @@ const styles = StyleSheet.create({
   },
   exerciseCount: {
     fontSize: 13,
-    color: '#8E8E93',
+    color: '#475569', // secondary label token
     marginRight: 4,
+    fontVariant: ['tabular-nums'], // tabular nums for counts
   },
   chevron: {
     marginLeft: 4,
@@ -933,15 +945,15 @@ const styles = StyleSheet.create({
   expandedContent: {
     marginTop: 16,
     paddingTop: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E5E5EA',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0', // cardBorder token
   },
   dayTypeToggle: {
     flexDirection: 'row',
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#F1F5F9', // neutral pill background
     borderRadius: 10,
     padding: 4,
-    marginBottom: 12,
+    marginBottom: 12, // section gap token
   },
   dayTypeToggleOption: {
     flex: 1,
@@ -951,37 +963,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dayTypeToggleOptionActive: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#0F172A', // primary token
   },
   dayTypeToggleText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#0F172A', // textPrimary token
   },
   dayTypeToggleTextActive: {
-    color: '#FFF',
+    color: '#FFFFFF',
   },
   restDayContent: {
     alignItems: 'center',
     paddingVertical: 8,
-    gap: 12,
+    gap: 12, // row internal gap token
   },
   restDayNote: {
     fontSize: 15,
-    color: '#8E8E93',
+    color: '#475569', // secondary label token
     textAlign: 'center',
   },
   trainingDayContent: {
-    gap: 12,
+    gap: 12, // row internal gap token
   },
   emptyExercises: {
     alignItems: 'center',
     paddingVertical: 16,
-    gap: 12,
+    gap: 12, // row internal gap token
   },
   emptyExercisesText: {
     fontSize: 15,
-    color: '#8E8E93',
+    color: '#475569', // secondary label token
   },
   exerciseList: {
     gap: 10,
@@ -990,7 +1002,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#F1F5F9', // neutral canvas token
     borderRadius: 10,
     padding: 12,
   },
@@ -1000,7 +1012,7 @@ const styles = StyleSheet.create({
   exerciseName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#1C1C1E',
+    color: '#0F172A', // textPrimary token
   },
   exerciseMeta: {
     flexDirection: 'row',
@@ -1009,8 +1021,8 @@ const styles = StyleSheet.create({
   },
   exerciseMetaText: {
     fontSize: 12,
-    color: '#8E8E93',
-    backgroundColor: '#E5E5EA',
+    color: '#475569', // secondary label token
+    backgroundColor: '#E2E8F0', // trackEmpty token
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,
@@ -1023,11 +1035,12 @@ const styles = StyleSheet.create({
   setsRepsBadge: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#007AFF',
-    backgroundColor: '#F0F7FF',
+    color: '#0F172A', // textPrimary token
+    backgroundColor: '#E2E8F0', // trackEmpty token
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
+    fontVariant: ['tabular-nums'], // tabular nums for sets/reps
   },
   actionIcon: {
     padding: 6,
@@ -1038,13 +1051,13 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#0F172A', // primary token
     borderRadius: 10,
   },
   addButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#FFF',
+    color: '#FFFFFF',
   },
   addButtonSecondary: {
     flexDirection: 'row',
@@ -1053,14 +1066,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: '#007AFF',
+    borderColor: '#0F172A', // primary token
     borderRadius: 10,
     alignSelf: 'flex-start',
   },
   addButtonSecondaryText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#0F172A', // primary token
   },
   templateButtons: {
     gap: 8,
@@ -1068,8 +1081,10 @@ const styles = StyleSheet.create({
   },
   templateLabel: {
     fontSize: 13,
-    color: '#8E8E93',
+    color: '#475569', // secondary label token
     fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5, // label token
   },
   templateRow: {
     flexDirection: 'row',
@@ -1078,15 +1093,15 @@ const styles = StyleSheet.create({
   templateChip: {
     paddingVertical: 8,
     paddingHorizontal: 14,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#F1F5F9', // neutral canvas token (matches Dashboard)
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E5E5EA',
+    borderColor: '#E2E8F0', // cardBorder token
   },
   templateChipText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#0F172A', // primary token
   },
   logWorkoutButton: {
     flexDirection: 'row',
@@ -1094,14 +1109,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 14,
-    backgroundColor: '#34C759',
-    borderRadius: 12,
+    backgroundColor: '#16A34A', // workoutDone token
+    borderRadius: 12, // badge radius token
     marginTop: 4,
   },
   logWorkoutButtonText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#FFF',
+    color: '#FFFFFF',
   },
   logRestButton: {
     flexDirection: 'row',
@@ -1109,29 +1124,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 14,
-    backgroundColor: '#34C759',
-    borderRadius: 12,
+    backgroundColor: '#16A34A', // workoutDone token (consistent)
+    borderRadius: 12, // badge radius token
     marginTop: 12,
   },
   logRestButtonText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#FFF',
+    color: '#FFFFFF',
   },
-  // Non-current day indicators
+  // Non-current day indicators - neutral pill (no "Active:" prefix)
   notCurrentDayBadge: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#FF9500',
-    backgroundColor: '#FFF8E1',
+    color: '#334155', // neutral text token
+    backgroundColor: '#F1F5F9', // neutral pill background
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
     marginLeft: 4,
+    fontVariant: ['tabular-nums'], // tabular nums for day numbers
   },
   notCurrentDayNote: {
     fontSize: 13,
-    color: '#FF9500',
+    color: '#475569', // secondary label token
     textAlign: 'center',
     marginTop: 8,
     fontWeight: '500',

@@ -82,7 +82,7 @@ export const INITIAL_SCHEDULE: ScheduleDay[] = [
     fullLabel: 'Day 1',
     focus: 'Push',
     isRestDay: false,
-    color: '#FF6B35',
+    color: '#16A34A', // workout green
     exercises: PUSH_EXERCISES,
     isCustom: false,
   },
@@ -93,7 +93,7 @@ export const INITIAL_SCHEDULE: ScheduleDay[] = [
     fullLabel: 'Day 2',
     focus: 'Rest',
     isRestDay: true,
-    color: '#8E8E93',
+    color: '#3B82F6', // rest blue
     exercises: [],
     isCustom: false,
   },
@@ -104,7 +104,7 @@ export const INITIAL_SCHEDULE: ScheduleDay[] = [
     fullLabel: 'Day 3',
     focus: 'Legs',
     isRestDay: false,
-    color: '#007AFF',
+    color: '#16A34A', // workout green
     exercises: LEGS_EXERCISES,
     isCustom: false,
   },
@@ -115,7 +115,7 @@ export const INITIAL_SCHEDULE: ScheduleDay[] = [
     fullLabel: 'Day 4',
     focus: 'Rest',
     isRestDay: true,
-    color: '#8E8E93',
+    color: '#3B82F6', // rest blue
     exercises: [],
     isCustom: false,
   },
@@ -126,7 +126,7 @@ export const INITIAL_SCHEDULE: ScheduleDay[] = [
     fullLabel: 'Day 5',
     focus: 'Pull',
     isRestDay: false,
-    color: '#34C759',
+    color: '#16A34A', // workout green
     exercises: PULL_EXERCISES,
     isCustom: false,
   },
@@ -137,7 +137,7 @@ export const INITIAL_SCHEDULE: ScheduleDay[] = [
     fullLabel: 'Day 6',
     focus: 'Rest',
     isRestDay: true,
-    color: '#8E8E93',
+    color: '#3B82F6', // rest blue
     exercises: [],
     isCustom: false,
   },
@@ -148,7 +148,7 @@ export const INITIAL_SCHEDULE: ScheduleDay[] = [
     fullLabel: 'Day 7',
     focus: 'Rest',
     isRestDay: true,
-    color: '#8E8E93',
+    color: '#3B82F6', // rest blue
     exercises: [],
     isCustom: false,
   },

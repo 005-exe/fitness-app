@@ -258,9 +258,7 @@ export default function DashboardScreen() {
             </View>
             <Text style={styles.streakBestValue}>{streak.longest_streak}</Text>
             <Text style={styles.streakBestLabel}>BEST STREAK</Text>
-            <View style={styles.streakAllTimePill}>
-              <Text style={styles.streakAllTimePillText}>ALL-TIME</Text>
-            </View>
+            <Text style={styles.streakAllTimePillText}>ALL-TIME</Text>
           </View>
         </View>
 
@@ -352,7 +350,7 @@ export default function DashboardScreen() {
                 <Text style={[styles.currentValue, { color: '#F97316' }]}>{summary.calories}</Text>
                 <Text style={styles.divider}> / </Text>
                 <Text style={styles.goalValue}>{goals.calories}</Text>
-                <Text style={styles.unitText}>kcal</Text>
+                <Text style={styles.unitText}> kcal</Text>
               </Text>
             </View>
             <View style={styles.progressTrack}>
@@ -844,18 +842,13 @@ const styles = StyleSheet.create({
     color: '#64748B',
     letterSpacing: 0.8,
   },
-  // ALL-TIME pill
-  streakAllTimePill: {
-    backgroundColor: '#FEF3C7',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    marginTop: 2,
-  },
+  // ALL-TIME label (minimal, subtle)
   streakAllTimePillText: {
     fontSize: 9,
-    fontWeight: '700',
-    color: '#92400E', // Darker amber for outdoor contrast on light amber bg
+    fontWeight: '600',
+    color: '#94A3B8', // Subtle slate for minimal look
+    letterSpacing: 0.5,
+    marginTop: 2,
   },
   // Right column - CURRENT STREAK + Weekly Recap + 7-Day Strip (flex: 1.25)
   streakRightColumn: {
@@ -1051,7 +1044,7 @@ const styles = StyleSheet.create({
   unitText: {
     fontSize: 12,
     color: '#475569',
-    marginLeft: 2,
+    fontVariant: ['tabular-nums'],
   },
   progressTrack: {
     height: 6,
@@ -1224,16 +1217,16 @@ const styles = StyleSheet.create({
   },
   // 30-Day Activity Grid
   gridHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 2,
     marginBottom: 10,
   },
   gridNote: {
     fontSize: 12,
-    color: '#475569',
-    fontStyle: 'italic',
-    marginRight: 60,
+    color: '#64748B',
+    fontStyle: 'normal',
+    marginRight: 0,
   },
   legend: {
     flexDirection: 'row',
