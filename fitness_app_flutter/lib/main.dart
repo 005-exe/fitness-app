@@ -36,7 +36,7 @@ class FitnessApp extends ConsumerWidget {
     final GoRouter router = ref.watch(routerProvider);
 
     return MaterialApp.router(
-      title: 'Fitness Tracker',
+      title: 'DeCal',
       debugShowCheckedModeBanner: false,
       routerConfig: router,
       theme: AppTheme.dark(),

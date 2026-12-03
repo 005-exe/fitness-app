@@ -22,7 +22,7 @@ export default function Root({ children }: PropsWithChildren) {
           name="description"
           content="Fitness training log: schedule-first workouts, macro tracking and streaks."
         />
-        <title>Fitness — Training Log</title>
+        <title>DeCal — Fitness App Tracker</title>
         <ScrollViewStyleReset />
         <style
           dangerouslySetInnerHTML={{

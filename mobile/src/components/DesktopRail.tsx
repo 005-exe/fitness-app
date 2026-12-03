@@ -38,8 +38,8 @@ export function DesktopRail() {
           <Ionicons name="barbell" size={20} color={colors.textInverse} />
         </View>
         <View>
-          <Text style={styles.brandName}>FITNESS</Text>
-          <Text style={styles.brandSub}>TRAINING LOG</Text>
+          <Text style={styles.brandName}>DeCal</Text>
+          <Text style={styles.brandSub}>Fitness App Tracker</Text>
         </View>
       </View>
 

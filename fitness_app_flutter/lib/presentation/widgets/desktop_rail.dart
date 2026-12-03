@@ -1,6 +1,6 @@
 /// Persistent left navigation for Flutter Web on wide viewports.
-/// Reuses the same five GoRouter destinations as the mobile bottom bar,
-/// so navigation state and routes stay identical across device classes.
+/// Mirrors the React Native desktop rail: icon + label rows with a rounded
+/// hover/selection outline, so navigation state and routes stay identical.
 library;
 
 import 'package:flutter/material.dart';
@@ -8,11 +8,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants/design_tokens.dart';
 
-class DesktopRail extends StatelessWidget {
+class DesktopRail extends StatefulWidget {
   const DesktopRail({super.key});
 
   static const List<_RailDestination> _destinations = <_RailDestination>[
-    _RailDestination('/', 'Dashboard', Icons.home, Icons.home_outlined),
+    _RailDestination(
+        '/dashboard', 'Dashboard', Icons.home, Icons.home_outlined),
     _RailDestination(
         '/food', 'Food', Icons.restaurant, Icons.restaurant_outlined),
     _RailDestination(
@@ -23,10 +24,19 @@ class DesktopRail extends StatelessWidget {
   ];
 
   @override
+  State<DesktopRail> createState() => _DesktopRailState();
+}
+
+class _DesktopRailState extends State<DesktopRail> {
+  int? _hoveredIndex;
+
+  @override
   Widget build(BuildContext context) {
     final String location = GoRouterState.of(context).uri.path;
-    int selected = _destinations.indexWhere(
-      (_RailDestination destination) => location == destination.path,
+    int selected = DesktopRail._destinations.indexWhere(
+      (_RailDestination destination) =>
+          location == destination.path ||
+          location.startsWith('${destination.path}/'),
     );
     if (selected < 0) selected = 0;
 
@@ -36,74 +46,144 @@ class DesktopRail extends StatelessWidget {
         color: AppColors.surface,
         border: Border(right: BorderSide(color: AppColors.border)),
       ),
-      child: NavigationRail(
-        extended: true,
-        minWidth: AppLayout.railWidth,
-        groupAlignment: -0.9,
-        selectedIndex: selected,
-        onDestinationSelected: (int index) {
-          if (index != selected) context.go(_destinations[index].path);
-        },
-        leading: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.xl,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.lg,
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
-                child: const Icon(
-                  Icons.fitness_center,
-                  size: 22,
-                  color: AppColors.textOnDark,
-                ),
+              Row(
+                children: <Widget>[
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                    ),
+                    child: const Icon(
+                      Icons.fitness_center,
+                      size: 20,
+                      color: AppColors.textOnDark,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text('DeCal',
+                            style: AppText.railBrand,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                        SizedBox(height: 2),
+                        Text('Fitness App Tracker',
+                            style: AppText.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
+              const SizedBox(height: AppSpacing.xl),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Text('WORKSPACE', style: AppText.label),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              for (int index = 0;
+                  index < DesktopRail._destinations.length;
+                  index++)
+                _navItem(context, index, selected),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.only(top: AppSpacing.md),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('FITNESS', style: AppText.railBrand),
-                    Text('TRAINING LOG', style: AppText.label),
+                    _LegendDot(color: AppColors.workoutDone, label: 'Session done'),
+                    SizedBox(height: 10),
+                    _LegendDot(color: AppColors.restDay, label: 'Recovery day'),
+                    SizedBox(height: 10),
+                    _LegendDot(color: AppColors.amber, label: 'Up next'),
                   ],
                 ),
               ),
             ],
           ),
         ),
-        trailing: const Expanded(
-          child: Padding(
-            padding: EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              crossAxisAlignment: CrossAxisAlignment.start,
+      ),
+    );
+  }
+
+  Widget _navItem(BuildContext context, int index, int selected) {
+    final _RailDestination destination = DesktopRail._destinations[index];
+    final bool isSelected = index == selected;
+    final bool isHovered = _hoveredIndex == index;
+    final Color foreground = isSelected || isHovered
+        ? AppColors.textPrimary
+        : AppColors.textSecondary;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hoveredIndex = index),
+        onExit: (_) => setState(() {
+          if (_hoveredIndex == index) _hoveredIndex = null;
+        }),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (!isSelected) context.go(destination.path);
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? AppColors.primaryTint
+                  : (isHovered ? AppColors.surfaceMuted : Colors.transparent),
+              border: Border.all(
+                color: isSelected
+                    ? AppColors.primary
+                    : (isHovered ? AppColors.border : Colors.transparent),
+              ),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+            child: Row(
               children: <Widget>[
-                _LegendDot(color: AppColors.workoutDone, label: 'Session done'),
-                SizedBox(height: 10),
-                _LegendDot(color: AppColors.restDay, label: 'Recovery day'),
-                SizedBox(height: 10),
-                _LegendDot(color: AppColors.amber, label: 'Up next'),
+                Icon(
+                  isSelected ? destination.activeIcon : destination.icon,
+                  size: 20,
+                  color: isSelected ? AppColors.primary : foreground,
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    destination.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight:
+                          isSelected ? FontWeight.w700 : FontWeight.w500,
+                      color: foreground,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
         ),
-        destinations: _destinations
-            .map(
-              (_RailDestination destination) => NavigationRailDestination(
-                icon: Icon(destination.icon),
-                selectedIcon: Icon(destination.activeIcon),
-                label: Text(destination.label),
-              ),
-            )
-            .toList(),
       ),
     );
   }

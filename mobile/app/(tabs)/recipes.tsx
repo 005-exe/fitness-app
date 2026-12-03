@@ -1311,10 +1311,13 @@ export default function RecipesScreen() {
               </View>
             ) : (
               <FlatList
+                key={isDesktop ? 'recipes-desktop' : 'recipes-mobile'}
                 data={savedRecipes}
                 keyExtractor={(item) => String(item.id)}
                 renderItem={renderRecipeCard}
-                contentContainerStyle={[styles.listContent, isDesktop && styles.recipeGridContent]}
+                numColumns={isDesktop ? 2 : 1}
+                columnWrapperStyle={isDesktop ? styles.recipeGridRow : undefined}
+                contentContainerStyle={styles.recipeListContent}
               />
             )}
           </View>
@@ -1339,16 +1342,17 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  recipeGridContent: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  recipeListContent: {
+    paddingBottom: 100,
+  },
+  recipeGridRow: {
     gap: 16,
-    alignItems: 'stretch',
+    marginBottom: 16,
   },
   recipeCardDesktop: {
     flex: 1,
-    minWidth: 280,
-    maxWidth: '48%',
+    marginBottom: 0,
+    minHeight: 186,
   },
   // Skeleton loading
   skeletonContainer: {

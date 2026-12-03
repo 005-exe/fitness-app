@@ -1,6 +1,6 @@
 {
-    "name": "Fitness — Training Log",
-    "short_name": "Fitness",
+    "name": "DeCal — Fitness App Tracker",
+    "short_name": "DeCal",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#080B0F",
