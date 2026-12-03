@@ -318,6 +318,15 @@ npx expo start -c
    - **Storage warning silenced**: `mobile/src/utils/storage.ts` already logs the AsyncStorage fallback warning only once (on first error detection via `asyncStorageUnavailable` flag), then uses in-memory `Map` silently thereafter.
    - Schedule persistence verified: After adding a custom exercise to a day, the `schedule` state updates and the `useEffect` at line 58-64 calls `safeSetItem('workout_schedule', ...)` to persist changes.
 
+### ✅ RESOLVED: Restrict Logging to Today's Active Program Day + Custom Exercise Deduplication — 2026-11-25
+1. **Restrict logging to current program day only** (`mobile/app/(tabs)/workouts.tsx`) — Added `program_start_date` state loaded via `safeGetItem` (key: `program_start_date`, initializes to today on first run). Computes `currentDayIndex` using same formula as Dashboard: `((daysSinceStart % 7) + 7) % 7`. Only the day matching `currentDayIndex` shows the "Log Workout" / "Log Rest Activity" button. Non-current days show an orange "Active today: Day X" badge in the header and a centered "Only today's day can be logged" note in the expanded content. The `logWorkoutFromDay` handler now guards with an early return if `dayIndex !== currentDayIndex`.
+
+2. **Custom exercise immediate availability & deduplication** (`mobile/app/(tabs)/workouts.tsx`, `mobile/src/components/WorkoutScheduleModals.tsx`) — 
+   - `ExercisePickerModal` now accepts `onExerciseCreated` callback prop.
+   - After successful `POST /api/exercises`, the modal calls `onExerciseCreated(newExercise)`.
+   - Workouts tab passes a callback that deduplicates by `id`: `setExercises(prev => prev.some(ex => ex.id === newExercise.id) ? prev : [...prev, newExercise])`.
+   - New custom exercise appears immediately in the picker without needing a refresh, and won't create duplicates if the modal is opened again.
+
 ## Current Status: All 5 Phases Complete ✅ — Workout API 404 **fixed** (see 2026-11-25 resolved issues)
 
 **Server:** ✅ Running on laptop — `GET /api/health`, `/api/foods` (43 items), `/api/exercises` (21 items), `/api/recipes` (10 items), `/api/streaks`, `/api/goals` all return data

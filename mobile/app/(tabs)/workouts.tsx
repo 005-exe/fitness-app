@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import dayjs from 'dayjs';
 import { workoutApi } from '../../src/services/api';
 import type { Exercise, ScheduleDay, ScheduleExercise } from '../../src/types';
 import { today } from '../../src/utils/date';
@@ -32,6 +33,17 @@ export default function WorkoutsScreen() {
   const [schedule, setSchedule] = useState<ScheduleDay[]>(INITIAL_SCHEDULE);
   const [scheduleLoaded, setScheduleLoaded] = useState(false);
   const [expandedDayIndex, setExpandedDayIndex] = useState<number | null>(null);
+
+  // --- Program start date (for Day 1..Day 7 cycle) ---
+  const [programStartDate, setProgramStartDate] = useState<string>('');
+  const [programStartLoaded, setProgramStartLoaded] = useState(false);
+
+  // --- Computed: today's active program day index (0..6) ---
+  const currentDayIndex = React.useMemo(() => {
+    if (!programStartLoaded || !programStartDate) return 0;
+    const daysSinceStart = dayjs().startOf('day').diff(dayjs(programStartDate).startOf('day'), 'day');
+    return ((daysSinceStart % 7) + 7) % 7;
+  }, [programStartLoaded, programStartDate]);
 
   // Load schedule from AsyncStorage on mount
   useEffect(() => {
@@ -62,6 +74,31 @@ export default function WorkoutsScreen() {
       );
     }
   }, [schedule, scheduleLoaded]);
+
+  // --- Load program start date from AsyncStorage (initialize to today if not set) ---
+  useEffect(() => {
+    const loadProgramStartDate = async () => {
+      try {
+        const stored = await safeGetItem('program_start_date');
+        if (stored) {
+          setProgramStartDate(stored);
+        } else {
+          // First run: initialize to today
+          const todayStr = dayjs().format('YYYY-MM-DD');
+          setProgramStartDate(todayStr);
+          await safeSetItem('program_start_date', todayStr);
+        }
+      } catch (e) {
+        console.error('Failed to load program start date:', e);
+        // Fallback to today
+        const todayStr = dayjs().format('YYYY-MM-DD');
+        setProgramStartDate(todayStr);
+      } finally {
+        setProgramStartLoaded(true);
+      }
+    };
+    loadProgramStartDate();
+  }, []);
 
   // --- Touch-and-hold day swap state ---
   const [swapSourceIndex, setSwapSourceIndex] = useState<number | null>(null);
@@ -315,6 +352,12 @@ export default function WorkoutsScreen() {
 
   // --- Log Workout from schedule (POST /api/workouts) ---
   const logWorkoutFromDay = async (dayIndex: number) => {
+    // Guard: only allow logging on the current active program day
+    if (dayIndex !== currentDayIndex) {
+      Alert.alert('Only today\'s day can be logged');
+      return;
+    }
+
     const day = schedule[dayIndex];
     if (day.exercises.length === 0) {
       Alert.alert('Add at least one exercise before logging');
@@ -391,6 +434,7 @@ export default function WorkoutsScreen() {
     const isExpanded = expandedDayIndex === index;
     const exerciseCount = item.exercises.length;
     const isSwapSource = swapSourceIndex === index;
+    const isCurrentDay = index === currentDayIndex;
 
     return (
       <View
@@ -426,6 +470,9 @@ export default function WorkoutsScreen() {
             <Text style={[styles.dayFocus, { color: item.color }]}>{item.focus}</Text>
             {!item.isRestDay && exerciseCount > 0 && (
               <Text style={styles.exerciseCount}>{exerciseCount} exercise{exerciseCount > 1 ? 's' : ''}</Text>
+            )}
+            {!isCurrentDay && (
+              <Text style={styles.notCurrentDayBadge}>Active: {schedule[currentDayIndex]?.label ?? `Day ${currentDayIndex + 1}`}</Text>
             )}
             <Ionicons
               name={isExpanded ? 'chevron-up' : 'chevron-down'}
@@ -550,7 +597,7 @@ export default function WorkoutsScreen() {
                   <Ionicons name="add" size={20} color="#FFF" />
                   <Text style={styles.addButtonText}>Add Activity</Text>
                 </TouchableOpacity>
-                {item.exercises.length > 0 && (
+                {item.exercises.length > 0 && isCurrentDay && (
                   <TouchableOpacity
                     style={styles.logRestButton}
                     onPress={() => logWorkoutFromDay(index)}
@@ -558,6 +605,9 @@ export default function WorkoutsScreen() {
                     <Ionicons name="checkmark-circle-outline" size={20} color="#FFF" />
                     <Text style={styles.logRestButtonText}>Log Rest Activity</Text>
                   </TouchableOpacity>
+                )}
+                {!isCurrentDay && item.exercises.length > 0 && (
+                  <Text style={styles.notCurrentDayNote}>Only today's day can be logged</Text>
                 )}
               </View>
             ) : (
@@ -635,13 +685,17 @@ export default function WorkoutsScreen() {
                       </View>
                     </View>
                     {/* Log Workout Button */}
-                    <TouchableOpacity
-                      style={styles.logWorkoutButton}
-                      onPress={() => logWorkoutFromDay(index)}
-                    >
-                      <Ionicons name="checkmark-circle-outline" size={20} color="#FFF" />
-                      <Text style={styles.logWorkoutButtonText}>Log Workout</Text>
-                    </TouchableOpacity>
+                    {isCurrentDay ? (
+                      <TouchableOpacity
+                        style={styles.logWorkoutButton}
+                        onPress={() => logWorkoutFromDay(index)}
+                      >
+                        <Ionicons name="checkmark-circle-outline" size={20} color="#FFF" />
+                        <Text style={styles.logWorkoutButtonText}>Log Workout</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <Text style={styles.notCurrentDayNote}>Only today's day can be logged</Text>
+                    )}
                   </>
                 )}
               </View>
@@ -695,6 +749,14 @@ export default function WorkoutsScreen() {
             onClose={closePicker}
             exercises={exercises}
             onSelect={handlePickerSelect}
+            onExerciseCreated={(newExercise) =>
+              setExercises((prev) => {
+                // Deduplicate by id: only add if not already present
+                const exists = prev.some((ex) => ex.id === newExercise.id);
+                if (exists) return prev;
+                return [...prev, newExercise];
+              })
+            }
             title={pickerShowLightOnly ? 'Add Light Activity' : 'Add Exercise'}
             showLightActivitiesOnly={pickerShowLightOnly}
             onFallback={handlePickerFallback}
@@ -1055,5 +1117,23 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#FFF',
+  },
+  // Non-current day indicators
+  notCurrentDayBadge: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#FF9500',
+    backgroundColor: '#FFF8E1',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    marginLeft: 4,
+  },
+  notCurrentDayNote: {
+    fontSize: 13,
+    color: '#FF9500',
+    textAlign: 'center',
+    marginTop: 8,
+    fontWeight: '500',
   },
 });
