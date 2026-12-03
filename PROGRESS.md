@@ -483,3 +483,17 @@ User pinned the training-log direction in `.impeccable/surfaces/mobile-app-tabs.
 - **All files** — `.js` extensions on relative imports (NodeNext requirement).
 
 **VERIFIED:** `cd server && npm run build` exits 0; `server/dist/` emitted. No `.env` or new packages touched. Next: retry Railway deploy.
+
+---
+
+### ✅ RESOLVED: `/api/streaks/rest-days` crash in compiled build (`rows` undefined) — 2026-12-03
+
+**Symptom:** Server started, connected to MySQL, then the process died within seconds on every restart with `TypeError` at `dist/routes/streaks.js:47` (`rows.map` on `undefined`).
+
+**Root cause (CommonJS interop):** `streaks.ts` used `(await import('../config/db.js')).default` and assumed it was the mysql2 pool. Under `tsx` (dev) that interop yields the pool, but under compiled CommonJS (`node dist/index.js` — what Railway / `npm start` run), `.default` is the whole `module.exports` object (`testConnection, query, queryOne, execute, default`). Its `.execute` is the wrapper from `config/db.ts` that returns only the rows array, not mysql2's `[rows, fields]` tuple. So `const [rows] = ...` destructured the **first row**: with 0 rest days → `undefined` → `rows.map` crash; with ≥1 → `{date: '...'}` → `rows.map is not a function`. The `as unknown as [...]` cast added in the Railway fix hid the mismatch from TypeScript. Express 4 doesn't await async handlers, so the rejection became unhandled and Node killed the process.
+
+**Fix — `server/src/routes/streaks.ts` (1 file):** replaced the dynamic import with static `import { query } from '../config/db.js'` (matching all 7 other route files), renamed the local `query` variable to `sql` to avoid shadowing, removed the bogus cast, and used `const rows = await query<{ date: string }>(sql, params)`. `npm run build` regenerated `dist/`.
+
+**VERIFIED (live, compiled build):** `PORT=3100 node dist/index.js` → `/api/health` 200; `/api/streaks/rest-days?date_from=2026-11-04&date_to=2026-12-03` → **200 `[]`** (the empty case that previously crashed). No packages installed; no `.env` touched.
+
+**Deliberately deferred:** generic async-error hardening (`asyncHandler` wrapper for all routes, or Express 5 upgrade) so future async throws return 500 instead of killing the process — not done to keep the deadline scope small.

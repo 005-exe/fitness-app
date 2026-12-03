@@ -4,7 +4,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://REPLACE-WITH-YOUR-PUBLIC-API/api/:path*"
+      "destination": "https://fitness-app-production-8d2516d3.up.railway.app/api/:path*"  
     },
     {
       "source": "/(.*)",
