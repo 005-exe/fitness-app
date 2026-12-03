@@ -25,31 +25,39 @@ const foodIdParams = z.object({
  * GET /api/foods
  * List foods with optional search and category filter
  */
-router.get('/', validate({ query: listFoodsQuery }), async (req, res) => {
-  const { search, category, limit, offset } = req.query as {
-    search?: string;
-    category?: string;
-    limit: number;
-    offset: number;
-  };
+router.get('/', validate({ query: listFoodsQuery }), async (req, res, next) => {
+  try {
+    const { search, category, limit, offset } = req.query as {
+      search?: string;
+      category?: string;
+      limit: number;
+      offset: number;
+    };
 
-  let sql = 'SELECT * FROM `foods` WHERE 1=1';
-  const params: unknown[] = [];
+    // Clamp limit/offset to safe integers for direct SQL interpolation
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 50)));
+    const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
 
-  if (search) {
-    sql += ' AND `name` LIKE ?';
-    params.push(`%${search}%`);
+    let sql = 'SELECT * FROM `foods` WHERE 1=1';
+    const params: unknown[] = [];
+
+    if (search) {
+      sql += ' AND `name` LIKE ?';
+      params.push(`%${search}%`);
+    }
+    if (category) {
+      sql += ' AND `category` = ?';
+      params.push(category);
+    }
+
+    // Interpolate validated integers directly (MySQL doesn't support ? for LIMIT/OFFSET)
+    sql += ` ORDER BY \`name\` LIMIT ${safeLimit} OFFSET ${safeOffset}`;
+
+    const foods = await query(sql, params);
+    res.json(foods);
+  } catch (err) {
+    next(err);
   }
-  if (category) {
-    sql += ' AND `category` = ?';
-    params.push(category);
-  }
-
-  sql += ' ORDER BY `name` LIMIT ? OFFSET ?';
-  params.push(limit, offset);
-
-  const foods = await query(sql, params);
-  res.json(foods);
 });
 
 /**

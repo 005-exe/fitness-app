@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   },
   // Reset Schedule
   resetCard: {
-    backgroundColor: '#FFF',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
     shadowColor: '#0F172A',
@@ -157,13 +157,13 @@ const styles = StyleSheet.create({
   },
   resetButton: {
     paddingVertical: 14,
-    backgroundColor: '#DC2626',
+    backgroundColor: '#0F172A',
     borderRadius: 12,
     alignItems: 'center',
   },
   resetButtonText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#FFF',
+    color: '#FFFFFF',
   },
 });

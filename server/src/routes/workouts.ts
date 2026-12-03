@@ -41,68 +41,76 @@ const listWorkoutsQuery = z.object({
  * GET /api/workouts
  * List workouts with optional date range
  */
-router.get('/', validate({ query: listWorkoutsQuery }), async (req, res) => {
-  const { date_from, date_to, limit, offset } = req.query as {
-    date_from?: string;
-    date_to?: string;
-    limit: number;
-    offset: number;
-  };
+router.get('/', validate({ query: listWorkoutsQuery }), async (req, res, next) => {
+  try {
+    const { date_from, date_to, limit, offset } = req.query as {
+      date_from?: string;
+      date_to?: string;
+      limit: number;
+      offset: number;
+    };
 
-  let sql = 'SELECT * FROM `workouts` WHERE `user_id` = ?';
-  const params: unknown[] = [userId];
+    // Clamp limit/offset to safe integers for direct SQL interpolation
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 50)));
+    const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
 
-  if (date_from) {
-    sql += ' AND `date` >= ?';
-    params.push(date_from);
-  }
-  if (date_to) {
-    sql += ' AND `date` <= ?';
-    params.push(date_to);
-  }
+    let sql = 'SELECT * FROM `workouts` WHERE `user_id` = ?';
+    const params: unknown[] = [userId];
 
-  sql += ' ORDER BY `date` DESC, `created_at` DESC LIMIT ? OFFSET ?';
-  params.push(limit, offset);
-
-  const workouts = await query(sql, params);
-
-  // Get exercises and sets for each workout
-  for (const workout of workouts) {
-    const exercises = await query<{
-      id: number;
-      workout_id: number;
-      exercise_id: number;
-      order_index: number;
-      exercise_name: string;
-      muscle_group: string | null;
-      equipment: string | null;
-    }>(`
-      SELECT we.*, e.\`name\` as exercise_name, e.\`muscle_group\`, e.\`equipment\`
-      FROM \`workout_exercises\` we
-      JOIN \`exercises\` e ON we.\`exercise_id\` = e.\`id\`
-      WHERE we.\`workout_id\` = ?
-      ORDER BY we.\`order_index\`
-    `, [workout.id]);
-
-    for (const ex of exercises) {
-      const sets = await query<{
-        id: number;
-        workout_exercise_id: number;
-        set_number: number;
-        reps: number;
-        weight_kg: number;
-        is_completed: boolean;
-      }>(
-        'SELECT * FROM `workout_sets` WHERE `workout_exercise_id` = ? ORDER BY `set_number`',
-        [ex.id]
-      );
-      ex.sets = sets;
+    if (date_from) {
+      sql += ' AND `date` >= ?';
+      params.push(date_from);
+    }
+    if (date_to) {
+      sql += ' AND `date` <= ?';
+      params.push(date_to);
     }
 
-    workout.exercises = exercises;
-  }
+    // Interpolate validated integers directly (MySQL doesn't support ? for LIMIT/OFFSET)
+    sql += ` ORDER BY \`date\` DESC, \`created_at\` DESC LIMIT ${safeLimit} OFFSET ${safeOffset}`;
 
-  res.json(workouts);
+    const workouts = await query(sql, params);
+
+    // Get exercises and sets for each workout
+    for (const workout of workouts) {
+      const exercises = await query<{
+        id: number;
+        workout_id: number;
+        exercise_id: number;
+        order_index: number;
+        exercise_name: string;
+        muscle_group: string | null;
+        equipment: string | null;
+      }>(`
+        SELECT we.*, e.\`name\` as exercise_name, e.\`muscle_group\`, e.\`equipment\`
+        FROM \`workout_exercises\` we
+        JOIN \`exercises\` e ON we.\`exercise_id\` = e.\`id\`
+        WHERE we.\`workout_id\` = ?
+        ORDER BY we.\`order_index\`
+      `, [workout.id]);
+
+      for (const ex of exercises) {
+        const sets = await query<{
+          id: number;
+          workout_exercise_id: number;
+          set_number: number;
+          reps: number;
+          weight_kg: number;
+          is_completed: boolean;
+        }>(
+          'SELECT * FROM `workout_sets` WHERE `workout_exercise_id` = ? ORDER BY `set_number`',
+          [ex.id]
+        );
+        ex.sets = sets;
+      }
+
+      workout.exercises = exercises;
+    }
+
+    res.json(workouts);
+  } catch (err) {
+    next(err);
+  }
 });
 
 /**

@@ -422,12 +422,20 @@ export default function RecipesScreen() {
             {/* Total macros (secondary, smaller) */}
             <View style={styles.totalMacroRow}>
               <Text style={styles.totalMacroLabel}>Total:</Text>
-              <Text style={styles.totalMacroValue}>
-                {Math.round(item.total_calories || 0)} kcal ·{' '}
-                {formatMacro(item.total_protein)} ·{' '}
-                {formatMacro(item.total_carbs)} ·{' '}
-                {formatMacro(item.total_fat)}
-              </Text>
+              <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8, flex: 1}}>
+                <Text style={styles.totalMacroValueCalories}>
+                  {Math.round(item.total_calories || 0)} kcal
+                </Text>
+                <Text style={styles.totalMacroValueProtein}>
+                  {formatMacro(item.total_protein, 'P')}
+                </Text>
+                <Text style={styles.totalMacroValueCarbs}>
+                  {formatMacro(item.total_carbs, 'C')}
+                </Text>
+                <Text style={styles.totalMacroValueFat}>
+                  {formatMacro(item.total_fat, 'F')}
+                </Text>
+              </View>
             </View>
           </View>
         </Pressable>
@@ -484,12 +492,20 @@ export default function RecipesScreen() {
         {/* Total macros (secondary, smaller) */}
         <View style={styles.totalMacroRow}>
           <Text style={styles.totalMacroLabel}>Total:</Text>
-          <Text style={styles.totalMacroValue}>
-            {Math.round(item.total_calories || 0)} kcal ·{' '}
-            {formatMacro(item.total_protein)} ·{' '}
-            {formatMacro(item.total_carbs)} ·{' '}
-            {formatMacro(item.total_fat)}
-          </Text>
+          <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8, flex: 1}}>
+            <Text style={styles.totalMacroValueCalories}>
+              {Math.round(item.total_calories || 0)} kcal
+            </Text>
+            <Text style={styles.totalMacroValueProtein}>
+              {formatMacro(item.total_protein, 'P')}
+            </Text>
+            <Text style={styles.totalMacroValueCarbs}>
+              {formatMacro(item.total_carbs, 'C')}
+            </Text>
+            <Text style={styles.totalMacroValueFat}>
+              {formatMacro(item.total_fat, 'F')}
+            </Text>
+          </View>
         </View>
       </TouchableOpacity>
     );
@@ -546,23 +562,23 @@ export default function RecipesScreen() {
                     {ingredient.calories !== undefined && (
                       <View style={styles.ingredientMacros}>
                         <Text style={styles.ingredientMacroItem}>
-                          <Text style={styles.ingredientMacroValue}>
+                          <Text style={styles.ingredientMacroValueCalories}>
                             {Math.round(ingredient.calories)}
                           </Text>
                           <Text style={styles.ingredientMacroUnit}> kcal</Text>
                         </Text>
                         <Text style={styles.ingredientMacroItem}>
-                          <Text style={styles.ingredientMacroValue}>
+                          <Text style={styles.ingredientMacroValueProtein}>
                             {formatMacro(ingredient.protein, 'P')}
                           </Text>
                         </Text>
                         <Text style={styles.ingredientMacroItem}>
-                          <Text style={styles.ingredientMacroValue}>
+                          <Text style={styles.ingredientMacroValueCarbs}>
                             {formatMacro(ingredient.carbs, 'C')}
                           </Text>
                         </Text>
                         <Text style={styles.ingredientMacroItem}>
-                          <Text style={styles.ingredientMacroValue}>
+                          <Text style={styles.ingredientMacroValueFat}>
                             {formatMacro(ingredient.fat, 'F')}
                           </Text>
                         </Text>
@@ -585,23 +601,23 @@ export default function RecipesScreen() {
                 </Text>
                 <View style={styles.previewMacros}>
                   <Text style={styles.previewMacro}>
-                    <Text style={styles.previewMacroValue}>
+                    <Text style={styles.previewMacroValueCalories}>
                       {Math.round(selectedRecipe.calories_per_serving || 0)}
                     </Text>
                     <Text style={styles.previewMacroUnit}> kcal</Text>
                   </Text>
                   <Text style={styles.previewMacro}>
-                    <Text style={styles.previewMacroValue}>
+                    <Text style={styles.previewMacroValueProtein}>
                       {formatMacro(selectedRecipe.protein_per_serving, 'g P')}
                     </Text>
                   </Text>
                   <Text style={styles.previewMacro}>
-                    <Text style={styles.previewMacroValue}>
+                    <Text style={styles.previewMacroValueCarbs}>
                       {formatMacro(selectedRecipe.carbs_per_serving, 'g C')}
                     </Text>
                   </Text>
                   <Text style={styles.previewMacro}>
-                    <Text style={styles.previewMacroValue}>
+                    <Text style={styles.previewMacroValueFat}>
                       {formatMacro(selectedRecipe.fat_per_serving, 'g F')}
                     </Text>
                   </Text>
@@ -646,23 +662,23 @@ export default function RecipesScreen() {
                   </Text>
                   <View style={styles.previewMacros}>
                     <Text style={styles.previewMacro}>
-                      <Text style={styles.previewMacroValue}>
+                      <Text style={styles.previewMacroValueCalories}>
                         {Math.round((selectedRecipe.calories_per_serving || 0) * logServings)}
                       </Text>
                       <Text style={styles.previewMacroUnit}> kcal</Text>
                     </Text>
                     <Text style={styles.previewMacro}>
-                      <Text style={styles.previewMacroValue}>
+                      <Text style={styles.previewMacroValueProtein}>
                         {formatMacro((selectedRecipe.protein_per_serving || 0) * logServings, 'g P')}
                       </Text>
                     </Text>
                     <Text style={styles.previewMacro}>
-                      <Text style={styles.previewMacroValue}>
+                      <Text style={styles.previewMacroValueCarbs}>
                         {formatMacro((selectedRecipe.carbs_per_serving || 0) * logServings, 'g C')}
                       </Text>
                     </Text>
                     <Text style={styles.previewMacro}>
-                      <Text style={styles.previewMacroValue}>
+                      <Text style={styles.previewMacroValueFat}>
                         {formatMacro((selectedRecipe.fat_per_serving || 0) * logServings, 'g F')}
                       </Text>
                     </Text>
@@ -675,23 +691,23 @@ export default function RecipesScreen() {
                 <Text style={styles.modalLabel}>Total Recipe</Text>
                 <View style={styles.previewMacros}>
                   <Text style={styles.previewMacro}>
-                    <Text style={styles.previewMacroValue}>
+                    <Text style={styles.previewMacroValueCalories}>
                       {Math.round(selectedRecipe.total_calories || 0)}
                     </Text>
                     <Text style={styles.previewMacroUnit}> kcal</Text>
                   </Text>
                   <Text style={styles.previewMacro}>
-                    <Text style={styles.previewMacroValue}>
+                    <Text style={styles.previewMacroValueProtein}>
                       {formatMacro(selectedRecipe.total_protein, 'g P')}
                     </Text>
                   </Text>
                   <Text style={styles.previewMacro}>
-                    <Text style={styles.previewMacroValue}>
+                    <Text style={styles.previewMacroValueCarbs}>
                       {formatMacro(selectedRecipe.total_carbs, 'g C')}
                     </Text>
                   </Text>
                   <Text style={styles.previewMacro}>
-                    <Text style={styles.previewMacroValue}>
+                    <Text style={styles.previewMacroValueFat}>
                       {formatMacro(selectedRecipe.total_fat, 'g F')}
                     </Text>
                   </Text>
@@ -901,9 +917,21 @@ export default function RecipesScreen() {
                         >
                           <View style={styles.foodResultInfo}>
                             <Text style={styles.foodResultName}>{food.name}</Text>
-                            <Text style={styles.foodResultMacros}>
-                              {Math.round(food.calories_per_100g)} kcal · P:{food.protein_per_100g.toFixed(1)}g C:{food.carbs_per_100g.toFixed(1)}g F:{food.fat_per_100g.toFixed(1)}g (per 100g)
-                            </Text>
+                            <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2}}>
+                              <Text style={[styles.foodResultMacros, {color: '#F97316'}]}>
+                                {Math.round(food.calories_per_100g)} kcal
+                              </Text>
+                              <Text style={[styles.foodResultMacros, {color: '#2563EB'}]}>
+                                P:{food.protein_per_100g.toFixed(1)}g
+                              </Text>
+                              <Text style={[styles.foodResultMacros, {color: '#16A34A'}]}>
+                                C:{food.carbs_per_100g.toFixed(1)}g
+                              </Text>
+                              <Text style={[styles.foodResultMacros, {color: '#D97706'}]}>
+                                F:{food.fat_per_100g.toFixed(1)}g
+                              </Text>
+                              <Text style={styles.foodResultMacros}> (per 100g)</Text>
+                            </View>
                           </View>
                           {createSelectingFoods && (
                             <Ionicons
@@ -958,16 +986,16 @@ export default function RecipesScreen() {
                           {/* Row 2: Macros + Quantity Stepper with TextInput */}
                           <View style={styles.ingredientCardRow2}>
                             <View style={styles.ingredientCardMacros}>
-                              <Text style={styles.ingredientCardMacro}>
+                              <Text style={styles.ingredientCardMacroCalories}>
                                 {Math.round(macros.calories)} kcal
                               </Text>
-                              <Text style={styles.ingredientCardMacro}>
+                              <Text style={styles.ingredientCardMacroProtein}>
                                 P:{macros.protein.toFixed(1)}g
                               </Text>
-                              <Text style={styles.ingredientCardMacro}>
+                              <Text style={styles.ingredientCardMacroCarbs}>
                                 C:{macros.carbs.toFixed(1)}g
                               </Text>
-                              <Text style={styles.ingredientCardMacro}>
+                              <Text style={styles.ingredientCardMacroFat}>
                                 F:{macros.fat.toFixed(1)}g
                               </Text>
                             </View>
@@ -1012,23 +1040,23 @@ export default function RecipesScreen() {
                   <Text style={styles.createPreviewLabel}>Total Recipe</Text>
                   <View style={styles.createPreviewMacros}>
                     <Text style={styles.createPreviewMacro}>
-                      <Text style={styles.createPreviewValue}>
+                      <Text style={styles.createPreviewValueCalories}>
                         {Math.round(createTotalMacros.calories || 0)}
                       </Text>
                       <Text style={styles.createPreviewUnit}> kcal</Text>
                     </Text>
                     <Text style={styles.createPreviewMacro}>
-                      <Text style={styles.createPreviewValue}>
+                      <Text style={styles.createPreviewValueProtein}>
                         {formatMacro(createTotalMacros.protein, 'g P')}
                       </Text>
                     </Text>
                     <Text style={styles.createPreviewMacro}>
-                      <Text style={styles.createPreviewValue}>
+                      <Text style={styles.createPreviewValueCarbs}>
                         {formatMacro(createTotalMacros.carbs, 'g C')}
                       </Text>
                     </Text>
                     <Text style={styles.createPreviewMacro}>
-                      <Text style={styles.createPreviewValue}>
+                      <Text style={styles.createPreviewValueFat}>
                         {formatMacro(createTotalMacros.fat, 'g F')}
                       </Text>
                     </Text>
@@ -1037,23 +1065,23 @@ export default function RecipesScreen() {
                   <Text style={styles.createPreviewLabel}>Per Serving ({createServings} serving{createServings > 1 ? 's' : ''})</Text>
                   <View style={styles.createPreviewMacros}>
                     <Text style={styles.createPreviewMacro}>
-                      <Text style={styles.createPreviewValue}>
+                      <Text style={styles.createPreviewValueCalories}>
                         {Math.round(createPerServingMacros.calories || 0)}
                       </Text>
                       <Text style={styles.createPreviewUnit}> kcal</Text>
                     </Text>
                     <Text style={styles.createPreviewMacro}>
-                      <Text style={styles.createPreviewValue}>
+                      <Text style={styles.createPreviewValueProtein}>
                         {formatMacro(createPerServingMacros.protein, 'g P')}
                       </Text>
                     </Text>
                     <Text style={styles.createPreviewMacro}>
-                      <Text style={styles.createPreviewValue}>
+                      <Text style={styles.createPreviewValueCarbs}>
                         {formatMacro(createPerServingMacros.carbs, 'g C')}
                       </Text>
                     </Text>
                     <Text style={styles.createPreviewMacro}>
-                      <Text style={styles.createPreviewValue}>
+                      <Text style={styles.createPreviewValueFat}>
                         {formatMacro(createPerServingMacros.fat, 'g F')}
                       </Text>
                     </Text>
@@ -1144,23 +1172,23 @@ export default function RecipesScreen() {
         </Text>
         <View style={styles.premadeRecipeMacros}>
           <View style={styles.premadeMacroItem}>
-            <Text style={styles.premadeMacroValue}>
+            <Text style={styles.premadeMacroValueCalories}>
               {Math.round(item.calories_per_serving || 0)}
             </Text>
             <Text style={styles.premadeMacroLabel}>kcal/serving</Text>
           </View>
           <View style={styles.premadeMacroItem}>
-            <Text style={styles.premadeMacroValue}>
+            <Text style={styles.premadeMacroValueProtein}>
               {formatMacro(item.protein_per_serving, 'P')}
             </Text>
           </View>
           <View style={styles.premadeMacroItem}>
-            <Text style={styles.premadeMacroValue}>
+            <Text style={styles.premadeMacroValueCarbs}>
               {formatMacro(item.carbs_per_serving, 'C')}
             </Text>
           </View>
           <View style={styles.premadeMacroItem}>
-            <Text style={styles.premadeMacroValue}>
+            <Text style={styles.premadeMacroValueFat}>
               {formatMacro(item.fat_per_serving, 'F')}
             </Text>
           </View>
@@ -1356,7 +1384,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontVariant: ['tabular-nums'],
     color: '#475569',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#E2E8F0',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -1406,6 +1434,31 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
     color: '#D97706',
+  },
+  // Total macro row - per-macro colors
+  totalMacroValueCalories: {
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+    color: '#F97316',
+    fontWeight: '600',
+  },
+  totalMacroValueProtein: {
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+    color: '#2563EB',
+    fontWeight: '600',
+  },
+  totalMacroValueCarbs: {
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+    color: '#16A34A',
+    fontWeight: '600',
+  },
+  totalMacroValueFat: {
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+    color: '#D97706',
+    fontWeight: '600',
   },
   totalMacroRow: {
     flexDirection: 'row',
@@ -1498,6 +1551,31 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: '#0F172A',
   },
+  // Modal macro per-macro colors
+  previewMacroValueCalories: {
+    fontSize: 18,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#F97316',
+  },
+  previewMacroValueProtein: {
+    fontSize: 18,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#2563EB',
+  },
+  previewMacroValueCarbs: {
+    fontSize: 18,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#16A34A',
+  },
+  previewMacroValueFat: {
+    fontSize: 18,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#D97706',
+  },
   previewMacroUnit: {
     fontSize: 13,
     color: '#475569',
@@ -1539,6 +1617,31 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
     color: '#0F172A',
+  },
+  // Ingredient macro per-macro colors
+  ingredientMacroValueCalories: {
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: '#F97316',
+  },
+  ingredientMacroValueProtein: {
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: '#2563EB',
+  },
+  ingredientMacroValueCarbs: {
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: '#16A34A',
+  },
+  ingredientMacroValueFat: {
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: '#D97706',
   },
   ingredientMacroUnit: {
     fontSize: 11,
@@ -1615,7 +1718,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
@@ -1634,7 +1737,7 @@ const styles = StyleSheet.create({
   },
   // Live preview
   livePreview: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
@@ -1672,7 +1775,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     alignItems: 'center',
@@ -1707,12 +1810,12 @@ const styles = StyleSheet.create({
   },
   // Recipe card selecting state
   recipeCardSelecting: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFF7ED',
   },
   recipeCardSelected: {
     borderColor: '#0F172A',
     borderWidth: 2,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFF7ED',
   },
   recipeCardSelectCheckbox: {
     padding: 8,
@@ -1736,7 +1839,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderRadius: 12,
     padding: 14,
     fontSize: 16,
     color: '#0F172A',
@@ -1785,7 +1888,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     marginBottom: 12,
   },
@@ -1803,7 +1906,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderRadius: 12,
     marginBottom: 16,
   },
   foodResultItem: {
@@ -1815,7 +1918,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E2E8F0',
   },
   foodResultItemSelected: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFF7ED',
   },
   foodResultInfo: {
     flex: 1,
@@ -1839,7 +1942,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 14,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
   },
@@ -1861,7 +1964,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderRadius: 12,
     padding: 12,
     marginBottom: 10,
   },
@@ -1900,6 +2003,31 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: '#0F172A',
   },
+  // Ingredient card per-macro colors
+  ingredientCardMacroCalories: {
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: '#F97316',
+  },
+  ingredientCardMacroProtein: {
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: '#2563EB',
+  },
+  ingredientCardMacroCarbs: {
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: '#16A34A',
+  },
+  ingredientCardMacroFat: {
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: '#D97706',
+  },
   ingredientCardQuantity: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1930,7 +2058,7 @@ const styles = StyleSheet.create({
   createPreview: {
     marginTop: 20,
     padding: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -1958,6 +2086,31 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
     color: '#0F172A',
+  },
+  // Create preview per-macro colors
+  createPreviewValueCalories: {
+    fontSize: 18,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#F97316',
+  },
+  createPreviewValueProtein: {
+    fontSize: 18,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#2563EB',
+  },
+  createPreviewValueCarbs: {
+    fontSize: 18,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#16A34A',
+  },
+  createPreviewValueFat: {
+    fontSize: 18,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#D97706',
   },
   createPreviewUnit: {
     fontSize: 13,
@@ -2002,7 +2155,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -2050,7 +2203,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontVariant: ['tabular-nums'],
     color: '#475569',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#E2E8F0',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -2075,6 +2228,31 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
     color: '#0F172A',
+  },
+  // Premade macro per-macro colors
+  premadeMacroValueCalories: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#F97316',
+  },
+  premadeMacroValueProtein: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#2563EB',
+  },
+  premadeMacroValueCarbs: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#16A34A',
+  },
+  premadeMacroValueFat: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    color: '#D97706',
   },
   premadeMacroLabel: {
     fontSize: 10,

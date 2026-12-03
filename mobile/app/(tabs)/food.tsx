@@ -288,7 +288,7 @@ export default function FoodScreen() {
             <Text style={styles.logMacroUnit}> g F</Text>
           </Text>
         </View>
-        {!selectingLogs && <Ionicons name="trash" size={22} color="#FF3B30" style={styles.deleteIcon} />}
+        {!selectingLogs && <Ionicons name="trash" size={22} color="#DC2626" style={styles.deleteIcon} />}
       </TouchableOpacity>
     );
   };
@@ -545,12 +545,15 @@ const styles = StyleSheet.create({
   },
   macroValue: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   macroUnit: {
-    fontSize: 11,
+    fontSize: 10,
+    fontWeight: '600',
     color: '#475569', // textSecondary token
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   chevron: {
     marginLeft: 8,
@@ -748,12 +751,15 @@ const styles = StyleSheet.create({
   },
   logMacroValue: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   logMacroUnit: {
     fontSize: 10,
+    fontWeight: '600',
     color: '#475569', // textSecondary token
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   deleteIcon: {
     marginLeft: 8,
