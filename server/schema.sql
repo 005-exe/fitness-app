@@ -3,7 +3,8 @@
 -- MySQL 8.0+
 -- ============================================
 
-CREATE DATABASE IF NOT EXISTS `fitness_app` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+DROP DATABASE IF EXISTS `fitness_app`;
+CREATE DATABASE `fitness_app` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE `fitness_app`;
 
 -- ============================================

@@ -95,7 +95,7 @@ router.get('/summary', validate({ query: dailySummaryQuery }), async (req, res) 
     fat_per_100g: number;
     food_name: string;
   }>(`
-    SELECT fl.*, f.`name` as food_name, f.`calories_per_100g`, f.`protein_per_100g`, f.`carbs_per_100g`, f.`fat_per_100g`
+    SELECT fl.*, f.\`name\` as food_name, f.\`calories_per_100g\`, f.\`protein_per_100g\`, f.\`carbs_per_100g\`, f.\`fat_per_100g\`
     FROM \`food_logs\` fl
     JOIN \`foods\` f ON fl.\`food_id\` = f.\`id\`
     WHERE fl.\`user_id\` = ? AND fl.\`logged_date\` = ?
