@@ -52,10 +52,10 @@ const pool = mysql.createPool({
 export async function testConnection(): Promise<void> {
   try {
     const connection = await pool.getConnection();
-    console.log('✅ MySQL connected successfully');
+    console.log('MySQL connected successfully');
     connection.release();
   } catch (error) {
-    console.error('❌ MySQL connection failed:', error);
+    console.error('MySQL connection failed:', error);
     throw error;
   }
 }
