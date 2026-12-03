@@ -133,7 +133,8 @@ export function ExercisePickerModal({
       onClose();
     } catch (e) {
       console.error('Failed to create exercise:', e);
-      Alert.alert('Failed to create exercise. Please try again.');
+      const msg = e instanceof Error ? e.message : 'Failed to create exercise. Please try again.';
+      Alert.alert(msg);
     } finally {
       setCreating(false);
     }
@@ -983,15 +984,17 @@ const styles = StyleSheet.create({
   },
   sheetContent: {
     backgroundColor: '#FFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 14,
     paddingBottom: 32,
     pointerEvents: 'auto',
-    maxHeight: '85%',
+    minHeight: '56%',
+    maxHeight: '90%',
   },
   sheetHandle: {
-    width: 40,
-    height: 5,
+    width: 60,
+    height: 6,
     backgroundColor: '#C7C7CC',
     borderRadius: 3,
     alignSelf: 'center',

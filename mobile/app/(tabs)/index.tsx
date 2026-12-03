@@ -18,7 +18,7 @@ import { foodApi, workoutApi, streakApi } from '../../src/services/api';
 import type { DailySummary, DailyGoals, Workout, StreakData } from '../../src/types';
 import { today } from '../../src/utils/date';
 import { INITIAL_SCHEDULE } from '../../src/constants/schedule';
-import { safeGetItem } from '../../src/utils/storage';
+import { safeGetItem, safeSetItem } from '../../src/utils/storage';
 
 export default function DashboardScreen() {
   // --- Data state ---
@@ -31,6 +31,10 @@ export default function DashboardScreen() {
   // --- Schedule state (from AsyncStorage) ---
   const [schedule, setSchedule] = useState<typeof INITIAL_SCHEDULE>(INITIAL_SCHEDULE);
   const [scheduleLoaded, setScheduleLoaded] = useState(false);
+
+  // --- Program start date (for Day 1..Day 7 cycle) ---
+  const [programStartDate, setProgramStartDate] = useState<string>('');
+  const [programStartLoaded, setProgramStartLoaded] = useState(false);
 
   // --- Goals modal state ---
   const [goalsModalVisible, setGoalsModalVisible] = useState(false);
@@ -62,6 +66,31 @@ export default function DashboardScreen() {
       }
     };
     loadSchedule();
+  }, []);
+
+  // Load program start date from AsyncStorage (initialize to today if not set)
+  useEffect(() => {
+    const loadProgramStartDate = async () => {
+      try {
+        const stored = await safeGetItem('program_start_date');
+        if (stored) {
+          setProgramStartDate(stored);
+        } else {
+          // First run: initialize to today
+          const todayStr = dayjs().format('YYYY-MM-DD');
+          setProgramStartDate(todayStr);
+          await safeSetItem('program_start_date', todayStr);
+        }
+      } catch (e) {
+        console.error('Failed to load program start date:', e);
+        // Fallback to today
+        const todayStr = dayjs().format('YYYY-MM-DD');
+        setProgramStartDate(todayStr);
+      } finally {
+        setProgramStartLoaded(true);
+      }
+    };
+    loadProgramStartDate();
   }, []);
 
   // --- Data fetching ---
@@ -265,18 +294,23 @@ export default function DashboardScreen() {
   };
 
   const renderWorkoutSummary = () => {
+    // Compute today's program day index (0..6) based on program_start_date
+    // This ensures a new user ALWAYS starts on Day 1 (Push) regardless of calendar weekday
+    // Formula: ((days since start) % 7 + 7) % 7 handles negative values safely
+    let programDayIndex = 0;
+    if (programStartLoaded && programStartDate) {
+      const daysSinceStart = dayjs().startOf('day').diff(dayjs(programStartDate).startOf('day'), 'day');
+      programDayIndex = ((daysSinceStart % 7) + 7) % 7;
+    }
+
     // Get today's scheduled workout from AsyncStorage schedule (falls back to INITIAL_SCHEDULE)
-    // dayjs().day() returns 0=Sun, 1=Mon, ..., 6=Sat -> maps to Day 1..Day 7 (index 0..6)
-    const todayDayOfWeek = dayjs().day();
-    const scheduledDay = schedule[todayDayOfWeek] || INITIAL_SCHEDULE[todayDayOfWeek];
+    const scheduledDay = schedule[programDayIndex] || INITIAL_SCHEDULE[programDayIndex];
     const isRestDay = scheduledDay?.isRestDay ?? false;
     const scheduledFocus = scheduledDay?.focus ?? 'Workout';
-    const dayLabel = scheduledDay?.label ?? `Day ${todayDayOfWeek + 1}`; // Day 1..Day 7
+    const dayLabel = scheduledDay?.label ?? `Day ${programDayIndex + 1}`; // Day 1..Day 7
 
-    // Weekday name for clarity (e.g., "Wed")
-    const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const weekdayLabel = weekdayNames[todayDayOfWeek];
-    const fullDayLabel = `${weekdayLabel} • ${dayLabel} • ${scheduledFocus}`;
+    // Clean label without weekday prefix: "Day 1 • Push"
+    const fullDayLabel = `${dayLabel} • ${scheduledFocus}`;
 
     const totalSets = workout?.exercises?.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0) ?? 0;
 
