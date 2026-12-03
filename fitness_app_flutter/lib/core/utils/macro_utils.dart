@@ -1,13 +1,10 @@
-/// Macro calculation utilities matching the React Native app's macros.ts
-/// All calculations based on per-100g values from food database.
+/// Macro calculations mirroring `mobile/src/utils/macros.ts`.
 library;
 
-class Macros {
-  final int calories;
-  final double protein; // grams
-  final double carbs;   // grams
-  final double fat;     // grams
+import '../../data/models/food.dart';
+import '../../data/models/recipe.dart';
 
+class Macros {
   const Macros({
     this.calories = 0,
     this.protein = 0,
@@ -15,101 +12,64 @@ class Macros {
     this.fat = 0,
   });
 
-  factory Macros.zero() => const Macros();
+  final double calories;
+  final double protein;
+  final double carbs;
+  final double fat;
 
-  Macros copyWith({
-    int? calories,
-    double? protein,
-    double? carbs,
-    double? fat,
-  }) => Macros(
-      calories: calories ?? this.calories,
-      protein: protein ?? this.protein,
-      carbs: carbs ?? this.carbs,
-      fat: fat ?? this.fat,
-    );
-
-  @override
-  String toString() => '$calories kcal | ${protein.toStringAsFixed(1)}g P / ${carbs.toStringAsFixed(1)}g C / ${fat.toStringAsFixed(1)}g F';
+  static const Macros zero = Macros();
 }
 
-/// Safely coerce a value to a finite number, defaulting to 0
-num _toNum(dynamic v) {
-  if (v == null) return 0;
-  if (v is num) return v;
-  return num.tryParse(v.toString()) ?? 0;
-}
-
-/// Check if a Food object has valid macro fields
-bool _hasValidMacros(Map<String, dynamic>? food) {
-  if (food == null) return false;
-  return _toNum(food['calories_per_100g']).isFinite &&
-         _toNum(food['protein_per_100g']).isFinite &&
-         _toNum(food['carbs_per_100g']).isFinite &&
-         _toNum(food['fat_per_100g']).isFinite;
-}
-
-/// Calculate macros for a given food at a specific quantity (grams)
-Macros calculateMacros(Map<String, dynamic> food, num quantityGrams) {
-  if (!_hasValidMacros(food) || quantityGrams <= 0) {
-    return Macros.zero();
-  }
+/// Macros for a given food at a specific quantity (grams).
+Macros calculateMacros(Food food, double quantityGrams) {
+  if (quantityGrams <= 0) return Macros.zero;
   final double factor = quantityGrams / 100;
   return Macros(
-    calories: (_toNum(food['calories_per_100g']) * factor).round(),
-    protein: (_toNum(food['protein_per_100g']) * factor * 10).round() / 10,
-    carbs: (_toNum(food['carbs_per_100g']) * factor * 10).round() / 10,
-    fat: (_toNum(food['fat_per_100g']) * factor * 10).round() / 10,
+    calories: (food.caloriesPer100g * factor).roundToDouble(),
+    protein: (food.proteinPer100g * factor * 10).roundToDouble() / 10,
+    carbs: (food.carbsPer100g * factor * 10).roundToDouble() / 10,
+    fat: (food.fatPer100g * factor * 10).roundToDouble() / 10,
   );
 }
 
-/// Sum multiple macro objects
-Macros sumMacros(List<Macros> macrosList) => macrosList.fold(
-    Macros.zero(),
-    (Macros acc, Macros m) => Macros(
-      calories: acc.calories + m.calories,
-      protein: acc.protein + m.protein,
-      carbs: acc.carbs + m.carbs,
-      fat: acc.fat + m.fat,
-    ),
-  );
+/// Total macros for a recipe's ingredients (joined food data required).
+Macros calculateRecipeMacros(List<RecipeIngredient> ingredients) {
+  double calories = 0;
+  double protein = 0;
+  double carbs = 0;
+  double fat = 0;
 
-/// Calculate macros for a recipe ingredient (with joined food data)
-Macros calculateIngredientMacros(Map<String, dynamic> ingredient) {
-  final Map<String, dynamic>? food = ingredient['food'] as Map<String, dynamic>?;
-  if (!_hasValidMacros(food)) {
-    return Macros.zero();
+  for (final RecipeIngredient ingredient in ingredients) {
+    final Food? food = ingredient.food;
+    if (food == null) continue;
+    final Macros macros = calculateMacros(food, ingredient.quantityGrams);
+    calories += macros.calories;
+    protein += macros.protein;
+    carbs += macros.carbs;
+    fat += macros.fat;
   }
-  return calculateMacros(food!, _toNum(ingredient['quantity_grams']));
-}
 
-/// Calculate total macros for a recipe (all ingredients)
-Macros calculateRecipeMacros(List<Map<String, dynamic>> ingredients) {
-  final List<Map<String, dynamic>> validIngredients = ingredients.where(_hasValidFood).toList();
-  return sumMacros(validIngredients.map(calculateIngredientMacros).toList());
-}
-
-bool _hasValidFood(Map<String, dynamic> ingredient) {
-  final Map<String, dynamic>? food = ingredient['food'] as Map<String, dynamic>?;
-  return _hasValidMacros(food);
-}
-
-/// Calculate per-serving macros from total recipe macros
-Macros calculatePerServingMacros(Macros total, num servings) {
-  if (servings <= 0) return Macros.zero();
   return Macros(
-    calories: (total.calories / servings).round(),
-    protein: (total.protein / servings * 10).round() / 10,
-    carbs: (total.carbs / servings * 10).round() / 10,
-    fat: (total.fat / servings * 10).round() / 10,
+    calories: calories,
+    protein: (protein * 10).roundToDouble() / 10,
+    carbs: (carbs * 10).roundToDouble() / 10,
+    fat: (fat * 10).roundToDouble() / 10,
   );
 }
 
-/// Calculate percentage of daily goal achieved
-int calculateGoalPercentage(num current, num goal) {
-  if (goal <= 0) return 0;
-  return ((current / goal) * 100).round().clamp(0, 100);
+/// Per-serving macros from a total.
+Macros calculatePerServingMacros(Macros total, num servings) {
+  if (servings <= 0) return Macros.zero;
+  return Macros(
+    calories: (total.calories / servings).roundToDouble(),
+    protein: (total.protein / servings * 10).roundToDouble() / 10,
+    carbs: (total.carbs / servings * 10).roundToDouble() / 10,
+    fat: (total.fat / servings * 10).roundToDouble() / 10,
+  );
 }
 
-/// Format macros for display
-String formatMacros(Macros m) => '${m.calories} kcal | ${m.protein.toStringAsFixed(1)}g P / ${m.carbs.toStringAsFixed(1)}g C / ${m.fat.toStringAsFixed(1)}g F';
+/// Percentage of a daily goal achieved, clamped to 100.
+double calculateGoalPercentage(num current, num goal) {
+  if (goal <= 0) return 0;
+  return ((current / goal) * 100).clamp(0, 100).toDouble();
+}

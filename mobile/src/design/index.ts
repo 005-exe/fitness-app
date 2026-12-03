@@ -4,6 +4,7 @@
  */
 
 export * from './tokens';
+export * from './useBreakpoint';
 export * from './GridSubstrate';
 export * from './StreakHero';
 export * from './MacroProgressGrid';

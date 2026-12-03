@@ -1,17 +1,22 @@
-/// Recipes screen - browse, create, save/unsave, and log recipes.
-/// Matches the React Native Recipes tab (mobile/app/(tabs)/recipes.tsx).
+/// Recipes tab — saved recipes, premade recipes, recipe detail with serving
+/// logging and a custom recipe builder.
+/// Mirrors `mobile/app/(tabs)/recipes.tsx`.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import '../../../core/constants/design_tokens.dart'
-    show AppColors, AppSpacing, AppTypography, AppShape;
-import '../../widgets/grid_substrate.dart';
+
+import '../../../core/constants/design_tokens.dart';
+import '../../../core/utils/date_utils.dart';
+import '../../../core/utils/format_utils.dart';
+import '../../../data/models/food.dart';
 import '../../../data/models/recipe.dart';
-import '../../providers/recipe_providers.dart';
+import '../../providers/api_providers.dart';
+import '../../widgets/app_card.dart';
+import '../../widgets/controls.dart';
+import '../../widgets/page_scaffold.dart';
 import '../../widgets/recipe_card.dart';
+import '../../widgets/sheet.dart';
 
 class RecipesScreen extends ConsumerStatefulWidget {
   const RecipesScreen({super.key});
@@ -20,100 +25,532 @@ class RecipesScreen extends ConsumerStatefulWidget {
   ConsumerState<RecipesScreen> createState() => _RecipesScreenState();
 }
 
-class _RecipesScreenState extends ConsumerState<RecipesScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _RecipesScreenState extends ConsumerState<RecipesScreen> {
+  bool _loading = true;
+  List<Recipe> _recipes = <Recipe>[];
+  List<Food> _foods = <Food>[];
+  bool _foodsLoaded = false;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _load();
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+  Future<void> _load() async {
+    if (mounted) setState(() => _loading = true);
+    List<Recipe> recipes = <Recipe>[];
+    try {
+      recipes = await ref.read(recipeRepositoryProvider).getRecipes();
+    } on Object catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _recipes = recipes;
+      _loading = false;
+    });
+  }
+
+  Future<void> _ensureFoods() async {
+    if (_foodsLoaded) return;
+    try {
+      _foods = await ref.read(foodRepositoryProvider).getFoods();
+      _foodsLoaded = true;
+    } on Object catch (_) {}
+  }
+
+  List<Recipe> get _savedRecipes =>
+      _recipes.where((Recipe recipe) => recipe.isSaved).toList();
+
+  List<Recipe> get _premadeRecipes =>
+      _recipes.where((Recipe recipe) => !recipe.isSaved).toList();
+
+  void _setSaved(int recipeId, bool saved) {
+    setState(() {
+      _recipes = _recipes
+          .map((Recipe recipe) =>
+              recipe.id == recipeId ? recipe.copyWith(isSaved: saved) : recipe)
+          .toList();
+    });
+  }
+
+  Future<void> _saveRecipe(Recipe recipe) async {
+    try {
+      await ref.read(recipeRepositoryProvider).saveRecipe(recipe.id);
+      _setSaved(recipe.id, true);
+    } on Object catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to save recipe.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _unsaveRecipe(Recipe recipe) async {
+    try {
+      await ref.read(recipeRepositoryProvider).unsaveRecipe(recipe.id);
+      _setSaved(recipe.id, false);
+    } on Object catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to unsave recipe.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _logRecipe(Recipe recipe, double servings) async {
+    try {
+      await ref.read(recipeRepositoryProvider).logRecipe(
+            recipeId: recipe.id,
+            servings: servings,
+            date: today(),
+            mealType: 'breakfast',
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Meal logged: ${recipe.name} ($servings serving${servings > 1 ? 's' : ''})',
+            ),
+          ),
+        );
+      }
+    } on Object catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to log recipe.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openDetail(Recipe recipe) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.scrim,
+      builder: (BuildContext sheetContext) => _RecipeDetailSheet(
+        recipe: recipe,
+        onSave: () => _saveRecipe(recipe),
+        onUnsave: () => _unsaveRecipe(recipe),
+        onLog: (double servings) => _logRecipe(recipe, servings),
+      ),
+    );
+  }
+
+  Future<void> _openCreate() async {
+    await _ensureFoods();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.scrim,
+      builder: (BuildContext sheetContext) => _CreateRecipeSheet(
+        foods: _foods,
+        onCreate: ({
+          required String name,
+          required String description,
+          required String instructions,
+          required int servings,
+          required List<RecipeDraftIngredient> ingredients,
+        }) async {
+          await ref.read(recipeRepositoryProvider).createRecipe(
+                name: name,
+                description: description.isEmpty ? null : description,
+                instructions: instructions,
+                servings: servings,
+                ingredients: ingredients,
+              );
+          await _load();
+        },
+      ),
+    );
+  }
+
+  Future<void> _openPremade() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.scrim,
+      builder: (BuildContext sheetContext) => _PremadeRecipesSheet(
+        recipes: _premadeRecipes,
+        onOpen: (Recipe recipe) async {
+          Navigator.of(sheetContext).pop();
+          await _openDetail(recipe);
+        },
+        onSave: _saveRecipe,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<List<Recipe>> savedRecipesAsync = ref.watch(savedRecipesProvider);
-    final AsyncValue<List<Recipe>> premadeRecipesAsync = ref.watch(premadeRecipesProvider);
-    final Set<int> recipeSelectionMode = ref.watch(recipeSelectionModeProvider);
-    final bool isSelectionMode = recipeSelectionMode.isNotEmpty;
+    if (_loading) {
+      return const PageScaffold(
+          scrollable: false, child: SkeletonList(height: 150));
+    }
 
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: const Text('Recipes'),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        border: null,
-        trailing: isSelectionMode
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text('${recipeSelectionMode.length} selected'),
-                  const SizedBox(width: 16),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () {
-                      ref.read(recipeSelectionModeProvider.notifier).clear();
-                    },
-                    child: const Text('Cancel'),
+    final List<Recipe> saved = _savedRecipes;
+
+    return PageScaffold(
+      scrollable: false,
+      title: 'Recipes',
+      actions: <Widget>[
+        TextButton(
+          onPressed: _openCreate,
+          child: const Text(
+            '+ Custom',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text('Saved Recipes', style: AppText.sectionTitle),
+              ),
+              TextButton(
+                onPressed: _openPremade,
+                child: const Text(
+                  'Premade Recipes',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.protein,
                   ),
-                ],
-              )
-            : CupertinoButton(
-                padding: EdgeInsets.zero,
-                onPressed: () => context.push('/recipes/create'),
-                child: const Icon(
-                  CupertinoIcons.plus,
-                  color: CupertinoColors.activeBlue,
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (saved.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Column(
+                children: <Widget>[
+                  Icon(
+                    Icons.bookmark_border,
+                    size: 48,
+                    color: AppColors.textMuted,
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    'No saved recipes',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Tap "+ Custom" or browse premade recipes',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final bool twoColumns = MediaQuery.sizeOf(context).width >=
+                    AppLayout.desktopBreakpoint;
+                return Wrap(
+                  spacing: 16,
+                  runSpacing: 12,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: <Widget>[
+                    for (final Recipe recipe in saved)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: twoColumns ? 280 : constraints.maxWidth,
+                          maxWidth: twoColumns
+                              ? (constraints.maxWidth - 16) / 2
+                              : constraints.maxWidth,
+                        ),
+                        child: RecipeCard(
+                          recipe: recipe,
+                          onTap: () => _openDetail(recipe),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+        ],
       ),
-      child: GridSubstrate(
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// RECIPE DETAIL
+// ---------------------------------------------------------------------------
+class _RecipeDetailSheet extends StatefulWidget {
+  const _RecipeDetailSheet({
+    required this.recipe,
+    required this.onSave,
+    required this.onUnsave,
+    required this.onLog,
+  });
+
+  final Recipe recipe;
+  final Future<void> Function() onSave;
+  final Future<void> Function() onUnsave;
+  final Future<void> Function(double servings) onLog;
+
+  @override
+  State<_RecipeDetailSheet> createState() => _RecipeDetailSheetState();
+}
+
+class _RecipeDetailSheetState extends State<_RecipeDetailSheet> {
+  static const List<double> _servingOptions = <double>[0.5, 1, 1.5, 2, 3];
+  late bool _saved = widget.recipe.isSaved;
+  double _servings = 1;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _servings = widget.recipe.servings < 1 ? 0.5 : 1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Recipe recipe = widget.recipe;
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      builder: (BuildContext context, ScrollController controller) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xl),
+          ),
+        ),
         child: Column(
           children: <Widget>[
-            // Tab bar (matches RN style)
             Container(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              child: TabBar(
-                controller: _tabController,
-                indicatorColor: AppColors.accent,
-                indicatorWeight: 3,
-                labelColor: AppColors.accent,
-                unselectedLabelColor: AppColors.textMuted,
-                labelStyle: AppTypography.labelLarge,
-                unselectedLabelStyle: AppTypography.labelLarge,
-                tabs: const <Widget>[
-                  Tab(text: 'My Recipes'),
-                  Tab(text: 'Discover'),
+              padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: AppColors.border)),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      recipe.name,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            setState(() => _busy = true);
+                            if (_saved) {
+                              await widget.onUnsave();
+                            } else {
+                              await widget.onSave();
+                            }
+                            if (mounted) {
+                              setState(() {
+                                _saved = !_saved;
+                                _busy = false;
+                              });
+                            }
+                          },
+                    splashRadius: 22,
+                    icon: Icon(
+                      _saved ? Icons.bookmark : Icons.bookmark_border,
+                      size: 22,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    splashRadius: 22,
+                    icon: const Icon(
+                      Icons.close,
+                      size: 24,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
                 ],
               ),
             ),
-
-            // Tab content
             Expanded(
-              child: TabBarView(
-                controller: _tabController,
+              child: ListView(
+                controller: controller,
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
                 children: <Widget>[
-                  // My Recipes (Saved)
-                  _RecipeList(
-                    recipesAsync: savedRecipesAsync,
-                    emptyMessage: 'No saved recipes yet',
-                    emptyAction: () => context.push('/recipes/create'),
-                    emptyActionLabel: 'Create Recipe',
-                    showSaveButton: false,
+                  if (recipe.description != null) ...<Widget>[
+                    const SheetLabel('Description'),
+                    Text(
+                      recipe.description!,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.45,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  SheetLabel('Ingredients (${recipe.ingredients.length})'),
+                  for (final RecipeIngredient ingredient in recipe.ingredients)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  ingredient.food?.name ?? 'Ingredient',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  '${fmtNum(ingredient.quantityGrams)}g',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${fmtNum(ingredient.calories)} kcal',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.calories,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  const SheetLabel('Instructions'),
+                  Text(
+                    recipe.instructions,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.45,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
-
-                  // Discover (Premade)
-                  _RecipeList(
-                    recipesAsync: premadeRecipesAsync,
-                    emptyMessage: 'No premade recipes available',
-                    showSaveButton: true,
+                  const SizedBox(height: 22),
+                  const SheetLabel('Per Serving'),
+                  _MacroGrid(
+                    calories: recipe.caloriesPerServing,
+                    protein: recipe.proteinPerServing,
+                    carbs: recipe.carbsPerServing,
+                    fat: recipe.fatPerServing,
+                  ),
+                  const SizedBox(height: 22),
+                  const SheetLabel('Servings Eaten'),
+                  Wrap(
+                    spacing: 8,
+                    children: <Widget>[
+                      for (final double option in _servingOptions)
+                        GestureDetector(
+                          onTap: () => setState(() => _servings = option),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _servings == option
+                                  ? AppColors.textPrimary
+                                  : AppColors.surfaceMuted,
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.pill),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Text(
+                              fmtNum(option),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: _servings == option
+                                    ? AppColors.textOnDark
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'You will log ${fmtNum(_servings)} serving${_servings > 1 ? 's' : ''}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _MacroGrid(
+                          calories: recipe.caloriesPerServing * _servings,
+                          protein: recipe.proteinPerServing * _servings,
+                          carbs: recipe.carbsPerServing * _servings,
+                          fat: recipe.fatPerServing * _servings,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
+              ),
+            ),
+            Container(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+              child: PrimaryButton(
+                label: 'Log Recipe',
+                onPressed: () async {
+                  final NavigatorState navigator = Navigator.of(context);
+                  await widget.onLog(_servings);
+                  navigator.pop();
+                },
               ),
             ),
           ],
@@ -123,163 +560,525 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen>
   }
 }
 
-class _RecipeList extends ConsumerWidget {
-  final AsyncValue<List<Recipe>> recipesAsync;
-  final String emptyMessage;
-  final VoidCallback? emptyAction;
-  final String? emptyActionLabel;
-  final bool showSaveButton;
-
-  const _RecipeList({
-    required this.recipesAsync,
-    required this.emptyMessage,
-    required this.showSaveButton,
-    this.emptyAction,
-    this.emptyActionLabel,
+class _MacroGrid extends StatelessWidget {
+  const _MacroGrid({
+    required this.calories,
+    required this.protein,
+    required this.carbs,
+    required this.fat,
   });
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(recipesListProvider);
-      },
-      child: recipesAsync.when(
-        data: (List<Recipe> recipes) {
-          if (recipes.isEmpty) {
-            return _EmptyState(
-              message: emptyMessage,
-              action: emptyAction,
-              actionLabel: emptyActionLabel ?? 'Create Recipe',
-            );
-          }
+  final double calories;
+  final double protein;
+  final double carbs;
+  final double fat;
 
-          return ListView.builder(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.screenPadding,
-              AppSpacing.space2,
-              AppSpacing.screenPadding,
-              100,
-            ),
-            itemCount: recipes.length,
-            itemBuilder: (BuildContext context, int index) {
-              final Recipe recipe = recipes[index];
-              return RecipeCard(
-                recipe: recipe,
-                showSaveButton: showSaveButton,
-                onTap: () => _showRecipeDetail(context, ref, recipe),
-                onLog: () => _logRecipe(context, ref, recipe),
-                onSaveToggle: () => _toggleSave(context, ref, recipe),
-                onSelect: () => _toggleSelection(ref, recipe),
-              );
-            },
-          );
-        },
-        loading: () => const Center(child: CupertinoActivityIndicator()),
-        error: (Object err, StackTrace stack) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Icon(
-                CupertinoIcons.exclamationmark_triangle,
-                size: 48,
-                color: CupertinoColors.systemRed,
+  @override
+  Widget build(BuildContext context) => Wrap(
+        spacing: 18,
+        runSpacing: 8,
+        children: <Widget>[
+          _item(calories, 'kcal', AppColors.calories),
+          _item(protein, 'P', AppColors.protein),
+          _item(carbs, 'C', AppColors.carbs),
+          _item(fat, 'F', AppColors.fat),
+        ],
+      );
+
+  Widget _item(double value, String unit, Color color) => Text.rich(
+        TextSpan(
+          children: <InlineSpan>[
+            TextSpan(
+              text: fmtNum(value),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: color,
               ),
-              const SizedBox(height: 16),
-              const Text('Failed to load recipes',
-                  style: TextStyle(color: CupertinoColors.systemRed)),
-              const SizedBox(height: 16),
-              CupertinoButton(
-                onPressed: () => ref.invalidate(recipesListProvider),
-                child: const Text('Retry'),
+            ),
+            TextSpan(
+              text: ' $unit',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+// ---------------------------------------------------------------------------
+// CREATE RECIPE
+// ---------------------------------------------------------------------------
+class _CreateRecipeSheet extends StatefulWidget {
+  const _CreateRecipeSheet({required this.foods, required this.onCreate});
+
+  final List<Food> foods;
+  final Future<void> Function({
+    required String name,
+    required String description,
+    required String instructions,
+    required int servings,
+    required List<RecipeDraftIngredient> ingredients,
+  }) onCreate;
+
+  @override
+  State<_CreateRecipeSheet> createState() => _CreateRecipeSheetState();
+}
+
+class _CreateRecipeSheetState extends State<_CreateRecipeSheet> {
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _description = TextEditingController();
+  final TextEditingController _instructions = TextEditingController();
+  final TextEditingController _search = TextEditingController();
+  final List<RecipeDraftIngredient> _ingredients = <RecipeDraftIngredient>[];
+  int _servings = 1;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    _instructions.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_name.text.trim().isEmpty) {
+      await infoDialog(context, title: 'Recipe name is required');
+      return;
+    }
+    if (_ingredients.isEmpty) {
+      await infoDialog(context, title: 'Add at least one ingredient');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.onCreate(
+        name: _name.text.trim(),
+        description: _description.text.trim(),
+        instructions: _instructions.text.trim().isEmpty
+            ? 'No instructions provided.'
+            : _instructions.text.trim(),
+        servings: _servings,
+        ingredients: _ingredients,
+      );
+      if (mounted) Navigator.of(context).pop();
+    } on Object catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to create recipe.')),
+      );
+    }
+  }
+
+  List<Food> get _filteredFoods {
+    final String query = _search.text.trim().toLowerCase();
+    if (query.isEmpty) return <Food>[];
+    return widget.foods
+        .where((Food food) => food.name.toLowerCase().contains(query))
+        .take(8)
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.9,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (BuildContext context, ScrollController controller) =>
+            Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppRadius.xl),
+            ),
+          ),
+          child: Column(
+            children: <Widget>[
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    const Expanded(
+                      child: Text(
+                        'Create Recipe',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      splashRadius: 22,
+                      icon: const Icon(
+                        Icons.close,
+                        size: 24,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  controller: controller,
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                  children: <Widget>[
+                    const SheetLabel('Name'),
+                    TextField(
+                      controller: _name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const SheetLabel('Description'),
+                    TextField(
+                      controller: _description,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const SheetLabel('Instructions'),
+                    TextField(
+                      controller: _instructions,
+                      maxLines: 3,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const SheetLabel('Servings'),
+                    NumberStepper(
+                      value: _servings,
+                      max: 20,
+                      onDecrement: (int value) =>
+                          setState(() => _servings = value),
+                      onIncrement: (int value) =>
+                          setState(() => _servings = value),
+                    ),
+                    const SizedBox(height: 22),
+                    const SheetLabel('Add Ingredient'),
+                    TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        hintText: 'Search foods...',
+                        prefixIcon: Icon(
+                          Icons.search,
+                          size: 20,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final Food food in _filteredFoods)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          food.name,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${fmtNum(food.caloriesPer100g)} kcal / 100g',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        trailing: const Icon(
+                          Icons.add_circle_outline,
+                          size: 22,
+                          color: AppColors.textPrimary,
+                        ),
+                        onTap: () {
+                          setState(() {
+                            _ingredients
+                              ..add(RecipeDraftIngredient(
+                                foodId: food.id,
+                                quantityGrams: 100,
+                                food: food,
+                              ))
+                              ..sort((RecipeDraftIngredient a,
+                                      RecipeDraftIngredient b) =>
+                                  a.foodId.compareTo(b.foodId));
+                            _search.clear();
+                          });
+                        },
+                      ),
+                    if (_ingredients.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 16),
+                      const SheetLabel('Ingredients'),
+                      for (int index = 0; index < _ingredients.length; index++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  _ingredients[index].food?.name ??
+                                      'Ingredient ${_ingredients[index].foodId}',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 84,
+                                child: TextField(
+                                  controller: TextEditingController(
+                                    text: fmtNum(
+                                      _ingredients[index].quantityGrams,
+                                    ),
+                                  ),
+                                  keyboardType: TextInputType.number,
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                  onChanged: (String value) {
+                                    final double? grams =
+                                        double.tryParse(value.trim());
+                                    if (grams != null && grams > 0) {
+                                      _ingredients[index].quantityGrams = grams;
+                                    }
+                                  },
+                                ),
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.only(left: 4),
+                                child: Text(
+                                  'g',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () => setState(
+                                  () => _ingredients.removeAt(index),
+                                ),
+                                splashRadius: 18,
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 20,
+                                  color: AppColors.destructive,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                child: PrimaryButton(
+                  label: _saving ? 'Creating...' : 'Create Recipe',
+                  onPressed: _saving ? null : _submit,
+                ),
               ),
             ],
           ),
         ),
-      ),
-    );
-
-  void _showRecipeDetail(BuildContext context, WidgetRef ref, Recipe recipe) {
-    ref.read(premadeRecipeDetailProvider.notifier).select(recipe);
-    ref.read(premadeLogServingsProvider.notifier).reset(recipe.servings.toDouble());
-    context.push('/recipes/detail/${recipe.id}');
-  }
-
-  void _logRecipe(BuildContext context, WidgetRef ref, Recipe recipe) {
-    ref.read(premadeRecipeDetailProvider.notifier).select(recipe);
-    ref.read(premadeLogServingsProvider.notifier).reset(recipe.servings.toDouble());
-    context.push('/recipes/detail/${recipe.id}');
-  }
-
-  void _toggleSave(BuildContext context, WidgetRef ref, Recipe recipe) {
-    final bool isSaved = recipe.isSaved ?? false;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(isSaved ? 'Removed from saved' : 'Saved to My Recipes'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  void _toggleSelection(WidgetRef ref, Recipe recipe) {
-    ref.read(recipeSelectionModeProvider.notifier).toggle(recipe.id);
-  }
+      );
 }
 
-class _EmptyState extends StatelessWidget {
-  final String message;
-  final VoidCallback? action;
-  final String? actionLabel;
-
-  const _EmptyState({
-    required this.message,
-    this.action,
-    this.actionLabel,
+// ---------------------------------------------------------------------------
+// PREMADE RECIPES
+// ---------------------------------------------------------------------------
+class _PremadeRecipesSheet extends StatelessWidget {
+  const _PremadeRecipesSheet({
+    required this.recipes,
+    required this.onOpen,
+    required this.onSave,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+  final List<Recipe> recipes;
+  final Future<void> Function(Recipe recipe) onOpen;
+  final Future<void> Function(Recipe recipe) onSave;
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
+  @override
+  Widget build(BuildContext context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.8,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (BuildContext context, ScrollController controller) =>
             Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: isDark ? 0.2 : 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                CupertinoIcons.book,
-                size: 48,
-                color: AppColors.primary,
-              ),
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppRadius.xl),
             ),
-            const SizedBox(height: 24),
-            Text(
-              message,
-              style: AppTypography.titleLarge.copyWith(
-                fontWeight: FontWeight.bold,
-                color: isDark
-                    ? AppColors.textPrimaryDark
-                    : AppColors.textPrimary,
+          ),
+          child: Column(
+            children: <Widget>[
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    const Expanded(
+                      child: Text(
+                        'Premade Recipes',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      splashRadius: 22,
+                      icon: const Icon(
+                        Icons.close,
+                        size: 24,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              textAlign: TextAlign.center,
-            ),
-            if (action != null) ...<Widget>[
-              const SizedBox(height: 24),
-              CupertinoButton.filled(
-                onPressed: action,
-                borderRadius: BorderRadius.circular(AppShape.button),
-                child: Text(actionLabel ?? 'Create Recipe'),
+              Expanded(
+                child: recipes.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            Icon(
+                              Icons.restaurant_outlined,
+                              size: 48,
+                              color: AppColors.textMuted,
+                            ),
+                            SizedBox(height: 12),
+                            Text(
+                              'No premade recipes',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'All recipes are saved',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: controller,
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                        itemCount: recipes.length,
+                        separatorBuilder: (BuildContext context, int index) =>
+                            const SizedBox(height: 10),
+                        itemBuilder: (BuildContext context, int index) {
+                          final Recipe recipe = recipes[index];
+                          return AppCard(
+                            onTap: () => onOpen(recipe),
+                            child: Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Row(
+                                        children: <Widget>[
+                                          Expanded(
+                                            child: Text(
+                                              recipe.name,
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                          Text(
+                                            plural(recipe.servings, 'serving'),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        recipe.description ?? 'No description',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        '${fmtNum(recipe.caloriesPerServing)} kcal · ${fmtNum(recipe.proteinPerServing)} P · ${fmtNum(recipe.carbsPerServing)} C · ${fmtNum(recipe.fatPerServing)} F',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: () => onSave(recipe),
+                                  splashRadius: 20,
+                                  icon: const Icon(
+                                    Icons.bookmark_border,
+                                    size: 22,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
               ),
             ],
-          ],
+          ),
         ),
-      ),
-    );
-  }
+      );
 }

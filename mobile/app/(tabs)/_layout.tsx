@@ -1,48 +1,44 @@
+import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DesktopRail } from '../../src/components/DesktopRail';
+import { colors, typography } from '../../src/design/tokens';
+import { useBreakpoint } from '../../src/design/useBreakpoint';
+
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const { isDesktop } = useBreakpoint();
 
-  // Safe-area-aware tab bar height & padding (SM-A057F)
+  // Safe-area-aware tab bar height & padding on phones.
   const tabBarHeight = 54 + insets.bottom;
   const tabBarPaddingBottom = Math.max(insets.bottom, 6);
-  // Pill indicator background (light mode only per requirements)
-  const pillBackground = '#F1F5F9';
 
-  return (
+  const tabs = (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: '#0F172A',
-        tabBarInactiveTintColor: '#64748B',
-        tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopWidth: 1,
-          borderTopColor: '#E2E8F0',
-          height: tabBarHeight,
-          paddingTop: 6,
-          paddingBottom: tabBarPaddingBottom,
-        },
-        tabBarIndicatorStyle: {
-          // Custom pill indicator - positioned at top of tab bar
-          position: 'absolute',
-          top: 4,
-          height: 40,
-          borderRadius: 20,
-          backgroundColor: pillBackground,
-          // Width/left will be set by Expo Router internally
-        },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarStyle: isDesktop
+          ? { display: 'none' }
+          : {
+              backgroundColor: colors.surface,
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+              height: tabBarHeight,
+              paddingTop: 6,
+              paddingBottom: tabBarPaddingBottom,
+            },
         tabBarItemStyle: {
           paddingVertical: 4,
           paddingHorizontal: 4,
         },
-        tabBarLabelStyle: ({ focused }) => [
-          styles.tabLabel,
-          focused ? styles.tabLabelActive : styles.tabLabelInactive,
-          { marginTop: 2 }, // 2px gap between icon and label
-        ],
+        // Static style object: avoids the callback typing issue and keeps
+        // active/inactive color handling in tabBarActiveTintColor above.
+        tabBarLabelStyle: styles.tabLabel,
         headerShown: false,
       }}
     >
@@ -52,7 +48,7 @@ export default function TabLayout() {
           title: 'Dashboard',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
-              name={focused ? 'home' : 'home-outline'}
+              name={(focused ? 'home' : 'home-outline') as IconName}
               size={20}
               color={typeof color === 'string' ? color : undefined}
             />
@@ -65,7 +61,7 @@ export default function TabLayout() {
           title: 'Food',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
-              name={focused ? 'restaurant' : 'restaurant-outline'}
+              name={(focused ? 'restaurant' : 'restaurant-outline') as IconName}
               size={20}
               color={typeof color === 'string' ? color : undefined}
             />
@@ -78,7 +74,7 @@ export default function TabLayout() {
           title: 'Recipes',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
-              name={focused ? 'book' : 'book-outline'}
+              name={(focused ? 'book' : 'book-outline') as IconName}
               size={20}
               color={typeof color === 'string' ? color : undefined}
             />
@@ -91,7 +87,7 @@ export default function TabLayout() {
           title: 'Workouts',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
-              name={focused ? 'barbell' : 'barbell-outline'}
+              name={(focused ? 'barbell' : 'barbell-outline') as IconName}
               size={20}
               color={typeof color === 'string' ? color : undefined}
             />
@@ -104,7 +100,7 @@ export default function TabLayout() {
           title: 'Profile',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
-              name={focused ? 'person' : 'person-outline'}
+              name={(focused ? 'person' : 'person-outline') as IconName}
               size={20}
               color={typeof color === 'string' ? color : undefined}
             />
@@ -113,19 +109,34 @@ export default function TabLayout() {
       />
     </Tabs>
   );
+
+  // Desktop: the rail is static and the tab navigator keeps every route alive.
+  if (isDesktop) {
+    return (
+      <View style={styles.desktopShell}>
+        <DesktopRail />
+        <View style={styles.desktopContent}>{tabs}</View>
+      </View>
+    );
+  }
+
+  return tabs;
 }
 
 const styles = StyleSheet.create({
+  desktopShell: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: colors.ground,
+  },
+  desktopContent: {
+    flex: 1,
+    minWidth: 0,
+  },
   tabLabel: {
+    ...typography.labelSmall,
     fontSize: 11,
-    fontFamily: undefined, // Let system font handle weight
-  },
-  tabLabelActive: {
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  tabLabelInactive: {
-    fontWeight: '500',
-    color: '#64748B',
+    letterSpacing: 0.2,
+    marginTop: 2,
   },
 });

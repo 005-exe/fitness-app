@@ -425,3 +425,31 @@ npx expo start -c
 **Phase 3 Status:** ✅ Implemented — multi-select on recipe list (bulk save/log), create recipe modal with direct gram input, food picker multi-select (Add Selected), live macro calculations
 
 **Current git state**: All files committed except `.env` files (gitignored). Run `git status` to confirm.
+
+---
+
+## Responsive Dark Redesign (2026-12-02) — IN PROGRESS
+
+**Direction locked by user:** "Departure Board" — dark-only, high-contrast, schedule-first status rows, full desktop reflow in BOTH apps, Vercel rewrite proxy for `/api`. Direction contract saved in `.impeccable/surfaces/mobile-web.md` and `.impeccable/surfaces/fitness-app-flutter-web.md`. Impeccable updated to v4.13.0 (`npx impeccable update`).
+
+### Step 1 — DONE ✅ Dark tokens + adaptive shell
+- **NEW:** `mobile/src/design/useBreakpoint.ts` (compact/medium/expanded width hook), `mobile/src/components/DesktopRail.tsx` (desktop left nav), `fitness_app_flutter/lib/presentation/widgets/desktop_rail.dart` (Flutter NavigationRail).
+- **MODIFIED:** `mobile/src/design/tokens.ts` (dark Departure Board palette; all token names preserved), `mobile/app/(tabs)/_layout.tsx` (rail on desktop, bottom tabs on mobile; cleared 2 pre-existing TS errors), `mobile/src/design/index.ts`, `mobile/app.json` (dark UI, default orientation), Flutter `design_tokens.dart` (dark tokens + `AppTheme.dark()`, `light()` kept as deprecated alias for tests), `main.dart` (ThemeMode.dark), `app/router.dart` (adaptive AppShell), `page_scaffold.dart` (1280px max content width, responsive gutters), `widgets/index.dart`.
+- **VERIFIED:** `npx tsc --noEmit` clean; `flutter analyze` → No issues found.
+- **No server/API files touched. No packages installed.**
+
+### ✅ RESOLVED: Visual Layout Bugs — 2026-12-02
+**Food Side Panel (mobile web / desktop):** Logged food names were squeezed to one character per line in the narrow desktop side panel. Fixed `logName` style in `mobile/app/(tabs)/food.tsx` by adding `flex: 1`, `flexShrink: 1`, `flexWrap: 'wrap'` so text wraps properly in the stacked column layout.
+
+**Recipe Grid Cards (both apps):** Cards used fixed `width: '48%'` (RN) / fixed `itemWidth` calculation (Flutter) instead of flexible sizing, preventing stretch to fill container.
+- **RN (`recipes.tsx`):** Changed `recipeCardDesktop` to `flex: 1, minWidth: 280, maxWidth: '48%'` and `recipeGridContent` to `alignItems: 'stretch'`.
+- **Flutter (`recipes_screen.dart`, `food_screen.dart`):** Replaced `SizedBox(width: itemWidth)` with `ConstrainedBox` using `minWidth: 280` / `maxWidth` so cards stretch to fill available space while wrapping responsively. Added `WrapAlignment.spaceBetween` for even distribution.
+
+**Builds verified:** `npx expo export --platform web` ✅, `flutter build web` ✅, `npx tsc --noEmit` ✅, `flutter analyze` ✅.
+
+### Remaining steps
+2. Dashboard reflow (status-first board, macro/status rows, consistency grid) in both apps.
+3. Food + Recipes reflow (core grid bugs above fixed; remaining polish).
+4. Workouts + Profile reflow + responsive sheets.
+5. Vercel configs (`vercel.json` in both app roots with `/api/*` proxy placeholder + SPA rewrite), web shell polish, builds.
+6. Visual capture at 390px/1440px, fix batch, finish review, DESIGN.md, final docs.

@@ -3,9 +3,9 @@
     "name": "fitness-app",
     "slug": "fitness-app",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "scheme": "fitnessapp",
     "ios": {
       "supportsTablet": true

@@ -1,106 +1,141 @@
-/// Recipe models with Freezed for immutability and JSON serialization.
+/// Recipe and recipe-ingredient models.
 library;
 
-import 'package:freezed_annotation/freezed_annotation.dart';
 import 'food.dart';
+import 'parse.dart';
 
-part 'recipe.freezed.dart';
-part 'recipe.g.dart';
+class RecipeIngredient {
+  const RecipeIngredient({
+    required this.id,
+    required this.recipeId,
+    required this.foodId,
+    required this.quantityGrams,
+    this.food,
+    this.calories = 0,
+    this.protein = 0,
+    this.carbs = 0,
+    this.fat = 0,
+  });
 
-@freezed
-abstract class Recipe with _$Recipe {
-  const factory Recipe({
-    required int id,
-    required String name,
-    required int servings,
-    required String instructions,
-    @JsonKey(name: 'created_by') required int createdBy, // 0 = seeded/system
-    @JsonKey(name: 'created_at') required String createdAt,
-    String? description,
-    // Computed/joined fields
-    @JsonKey(name: 'total_calories') int? totalCalories,
-    @JsonKey(name: 'total_protein') double? totalProtein,
-    @JsonKey(name: 'total_carbs') double? totalCarbs,
-    @JsonKey(name: 'total_fat') double? totalFat,
-    @JsonKey(name: 'calories_per_serving') int? caloriesPerServing,
-    @JsonKey(name: 'protein_per_serving') double? proteinPerServing,
-    @JsonKey(name: 'carbs_per_serving') double? carbsPerServing,
-    @JsonKey(name: 'fat_per_serving') double? fatPerServing,
-    List<RecipeIngredient>? ingredients,
-    @JsonKey(name: 'is_saved') bool? isSaved,
-  }) = _Recipe;
-
-  factory Recipe.fromJson(Map<String, dynamic> json) => _$RecipeFromJson(json);
-}
-
-@freezed
-abstract class RecipeIngredient with _$RecipeIngredient {
-  const factory RecipeIngredient({
-    required int id,
-    @JsonKey(name: 'recipe_id') required int recipeId,
-    @JsonKey(name: 'food_id') required int foodId,
-    @JsonKey(name: 'quantity_grams') required double quantityGrams,
-    // Joined
-    Food? food,
-    int? calories,
-    double? protein,
-    double? carbs,
-    double? fat,
-  }) = _RecipeIngredient;
+  final int id;
+  final int recipeId;
+  final int foodId;
+  final double quantityGrams;
+  final Food? food;
+  final double calories;
+  final double protein;
+  final double carbs;
+  final double fat;
 
   factory RecipeIngredient.fromJson(Map<String, dynamic> json) =>
-      _$RecipeIngredientFromJson(json);
+      RecipeIngredient(
+        id: parseInt(json['id']),
+        recipeId: parseInt(json['recipe_id']),
+        foodId: parseInt(json['food_id']),
+        quantityGrams: parseDouble(json['quantity_grams']),
+        food:
+            json['food'] is Map ? Food.fromJson(parseMap(json['food'])) : null,
+        calories: parseDouble(json['calories']),
+        protein: parseDouble(json['protein']),
+        carbs: parseDouble(json['carbs']),
+        fat: parseDouble(json['fat']),
+      );
 }
 
-@freezed
-abstract class SavedRecipe with _$SavedRecipe {
-  const factory SavedRecipe({
-    required int id,
-    @JsonKey(name: 'user_id') required int userId,
-    @JsonKey(name: 'recipe_id') required int recipeId,
-    @JsonKey(name: 'saved_at') required String savedAt,
-    Recipe? recipe,
-  }) = _SavedRecipe;
+class Recipe {
+  const Recipe({
+    required this.id,
+    required this.name,
+    required this.servings,
+    required this.instructions,
+    required this.createdBy,
+    required this.createdAt,
+    this.description,
+    this.totalCalories = 0,
+    this.totalProtein = 0,
+    this.totalCarbs = 0,
+    this.totalFat = 0,
+    this.caloriesPerServing = 0,
+    this.proteinPerServing = 0,
+    this.carbsPerServing = 0,
+    this.fatPerServing = 0,
+    this.ingredients = const <RecipeIngredient>[],
+    this.isSaved = false,
+  });
 
-  factory SavedRecipe.fromJson(Map<String, dynamic> json) =>
-      _$SavedRecipeFromJson(json);
+  final int id;
+  final String name;
+  final String? description;
+  final int servings;
+  final String instructions;
+  final int createdBy;
+  final String createdAt;
+  final double totalCalories;
+  final double totalProtein;
+  final double totalCarbs;
+  final double totalFat;
+  final double caloriesPerServing;
+  final double proteinPerServing;
+  final double carbsPerServing;
+  final double fatPerServing;
+  final List<RecipeIngredient> ingredients;
+  final bool isSaved;
+
+  Recipe copyWith({bool? isSaved, List<RecipeIngredient>? ingredients}) =>
+      Recipe(
+        id: id,
+        name: name,
+        description: description,
+        servings: servings,
+        instructions: instructions,
+        createdBy: createdBy,
+        createdAt: createdAt,
+        totalCalories: totalCalories,
+        totalProtein: totalProtein,
+        totalCarbs: totalCarbs,
+        totalFat: totalFat,
+        caloriesPerServing: caloriesPerServing,
+        proteinPerServing: proteinPerServing,
+        carbsPerServing: carbsPerServing,
+        fatPerServing: fatPerServing,
+        ingredients: ingredients ?? this.ingredients,
+        isSaved: isSaved ?? this.isSaved,
+      );
+
+  factory Recipe.fromJson(Map<String, dynamic> json) => Recipe(
+        id: parseInt(json['id']),
+        name: parseString(json['name']),
+        description: parseStringOrNull(json['description']),
+        servings: parseInt(json['servings'], 1),
+        instructions: parseString(json['instructions']),
+        createdBy: parseInt(json['created_by']),
+        createdAt: parseString(json['created_at']),
+        totalCalories: parseDouble(json['total_calories']),
+        totalProtein: parseDouble(json['total_protein']),
+        totalCarbs: parseDouble(json['total_carbs']),
+        totalFat: parseDouble(json['total_fat']),
+        caloriesPerServing: parseDouble(json['calories_per_serving']),
+        proteinPerServing: parseDouble(json['protein_per_serving']),
+        carbsPerServing: parseDouble(json['carbs_per_serving']),
+        fatPerServing: parseDouble(json['fat_per_serving']),
+        ingredients: parseList(json['ingredients'])
+            .whereType<Map<dynamic, dynamic>>()
+            .map((Map<dynamic, dynamic> e) =>
+                RecipeIngredient.fromJson(parseMap(e)))
+            .toList(),
+        isSaved: parseBool(json['is_saved']),
+      );
 }
 
-/// Create recipe request
-@freezed
-abstract class CreateRecipeRequest with _$CreateRecipeRequest {
-  const factory CreateRecipeRequest({
-    required String name,
-    required String instructions,
-    required int servings,
-    required List<CreateRecipeIngredient> ingredients,
-    String? description,
-  }) = _CreateRecipeRequest;
+/// Ingredient being composed in the "Create Recipe" sheet.
+class RecipeDraftIngredient {
+  RecipeDraftIngredient({
+    required this.foodId,
+    required this.quantityGrams,
+    this.food,
+  });
 
-  factory CreateRecipeRequest.fromJson(Map<String, dynamic> json) =>
-      _$CreateRecipeRequestFromJson(json);
-}
-
-@freezed
-abstract class CreateRecipeIngredient with _$CreateRecipeIngredient {
-  const factory CreateRecipeIngredient({
-    required int foodId,
-    required double quantityGrams,
-  }) = _CreateRecipeIngredient;
-
-  factory CreateRecipeIngredient.fromJson(Map<String, dynamic> json) =>
-      _$CreateRecipeIngredientFromJson(json);
-}
-
-/// Log recipe request
-@freezed
-abstract class LogRecipeRequest with _$LogRecipeRequest {
-  const factory LogRecipeRequest({
-    required double servings,
-    required String date,
-    required String mealType,
-  }) = _LogRecipeRequest;
-
-  factory LogRecipeRequest.fromJson(Map<String, dynamic> json) =>
-      _$LogRecipeRequestFromJson(json);
+  final int foodId;
+  double quantityGrams;
+  final Food? food;
 }

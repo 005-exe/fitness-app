@@ -6,6 +6,7 @@ import { useFocusEffect } from 'expo-router';
 import { foodApi } from '../../src/services/api';
 import type { Food, DailySummary, FoodLog } from '../../src/types';
 import { today } from '../../src/utils/date';
+import { useBreakpoint } from '../../src/design/useBreakpoint';
 
 // Selection mode type to enforce mutual exclusivity
 type SelectionMode = 'none' | 'deleteLogs' | 'logFoods';
@@ -32,6 +33,7 @@ export default function FoodScreen() {
   const selectingFoods = selectionMode === 'logFoods';
 
   const todayStr = today();
+  const { isDesktop, contentWidth, pageGutter } = useBreakpoint();
 
   // --- Data fetching ---
   const fetchAll = useCallback(async () => {
@@ -222,7 +224,7 @@ export default function FoodScreen() {
       >
         {selectingFoods && (
           <View style={styles.selectionCheckbox}>
-            <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={isSelected ? '#0F172A' : '#64748B'} />
+            <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={isSelected ? '#F2F6F7' : '#A9BAC4'} />
           </View>
         )}
         <View style={styles.foodInfo}>
@@ -231,23 +233,23 @@ export default function FoodScreen() {
         </View>
         <View style={styles.foodMacros}>
           <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#F97316', fontWeight: '800' }]}>{item.calories_per_100g}</Text>
+            <Text style={[styles.macroValue, { color: '#FFB020', fontWeight: '800' }]}>{item.calories_per_100g}</Text>
             <Text style={styles.macroUnit}> kcal</Text>
           </Text>
           <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#2563EB', fontWeight: '800' }]}>{item.protein_per_100g}</Text>
+            <Text style={[styles.macroValue, { color: '#6BA8FF', fontWeight: '800' }]}>{item.protein_per_100g}</Text>
             <Text style={styles.macroUnit}> g P</Text>
           </Text>
           <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#16A34A', fontWeight: '800' }]}>{item.carbs_per_100g}</Text>
+            <Text style={[styles.macroValue, { color: '#57E08A', fontWeight: '800' }]}>{item.carbs_per_100g}</Text>
             <Text style={styles.macroUnit}> g C</Text>
           </Text>
           <Text style={styles.macroItem}>
-            <Text style={[styles.macroValue, { color: '#D97706', fontWeight: '800' }]}>{item.fat_per_100g}</Text>
+            <Text style={[styles.macroValue, { color: '#FFB020', fontWeight: '800' }]}>{item.fat_per_100g}</Text>
             <Text style={styles.macroUnit}> g F</Text>
           </Text>
         </View>
-        {!selectingFoods && <Ionicons name="chevron-forward" size={20} color="#8E8E93" style={styles.chevron} />}
+        {!selectingFoods && <Ionicons name="chevron-forward" size={20} color="#A9BAC4" style={styles.chevron} />}
       </TouchableOpacity>
     );
   };
@@ -256,39 +258,39 @@ export default function FoodScreen() {
     const isSelected = selectingLogs && selectedLogIds.has(item.id);
     return (
       <TouchableOpacity
-        style={[styles.logRow, isSelected && styles.logRowSelected]}
+        style={[styles.logRow, isSelected && styles.logRowSelected, isDesktop && styles.logRowStacked]}
         onPress={() => selectingLogs ? toggleLogSelection(item.id) : handleDeleteLog(item.id)}
         onLongPress={() => selectionMode === 'none' && startLogSelection(item.id)}
         activeOpacity={0.7}
       >
         {selectingLogs && (
           <View style={styles.selectionCheckbox}>
-            <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={isSelected ? '#0F172A' : '#64748B'} />
+            <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={isSelected ? '#F2F6F7' : '#A9BAC4'} />
           </View>
         )}
-        <View style={styles.logInfo}>
-          <Text style={styles.logName}>{item.food_name || 'Logged Food'}</Text>
+        <View style={[styles.logInfo, isDesktop && styles.logInfoStacked]}>
+          <Text style={styles.logName} numberOfLines={2}>{item.food_name || 'Logged Food'}</Text>
           <Text style={styles.logQuantity}>{item.quantity_grams}g</Text>
         </View>
-        <View style={styles.logMacros}>
+        <View style={[styles.logMacros, isDesktop && styles.logMacrosStacked]}>
           <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#F97316', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.calories}</Text>
+            <Text style={[styles.logMacroValue, { color: '#FFB020', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.calories}</Text>
             <Text style={styles.logMacroUnit}> kcal</Text>
           </Text>
           <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#2563EB', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.protein}</Text>
+            <Text style={[styles.logMacroValue, { color: '#6BA8FF', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.protein}</Text>
             <Text style={styles.logMacroUnit}> g P</Text>
           </Text>
           <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#16A34A', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.carbs}</Text>
+            <Text style={[styles.logMacroValue, { color: '#57E08A', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.carbs}</Text>
             <Text style={styles.logMacroUnit}> g C</Text>
           </Text>
           <Text style={styles.logMacroItem}>
-            <Text style={[styles.logMacroValue, { color: '#D97706', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.fat}</Text>
+            <Text style={[styles.logMacroValue, { color: '#FFB020', fontWeight: '800', fontVariant: ['tabular-nums'] }]}>{item.fat}</Text>
             <Text style={styles.logMacroUnit}> g F</Text>
           </Text>
         </View>
-        {!selectingLogs && <Ionicons name="trash" size={22} color="#DC2626" style={styles.deleteIcon} />}
+        {!selectingLogs && <Ionicons name="trash" size={22} color="#FF6B5E" style={[styles.deleteIcon, isDesktop && styles.deleteIconStacked]} />}
       </TouchableOpacity>
     );
   };
@@ -299,12 +301,12 @@ export default function FoodScreen() {
     return (
       <Modal visible={modalVisible} animationType="slide" transparent={true} onRequestClose={() => setModalVisible(false)}>
         <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.modalOverlay} />
-        <View style={styles.modalContainer}>
-          <View style={styles.modalContentWrapper}>
+        <View style={[styles.modalContainer, isDesktop && styles.modalContainerDesktop]}>
+          <View style={[styles.modalContentWrapper, isDesktop && styles.modalContentDesktop]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Log {selectedFood.name}</Text>
               <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#64748B" />
+                <Ionicons name="close" size={24} color="#A9BAC4" />
               </TouchableOpacity>
             </View>
 
@@ -327,19 +329,19 @@ export default function FoodScreen() {
                 <Text style={styles.modalLabel}>Preview ({quantity}g)</Text>
                 <View style={styles.previewMacros}>
                   <Text style={styles.previewMacro}>
-                    <Text style={[styles.previewMacroValue, { color: '#F97316', fontVariant: ['tabular-nums'] }]}>{Math.round((selectedFood.calories_per_100g * quantity) / 100)}</Text>
+                    <Text style={[styles.previewMacroValue, { color: '#FFB020', fontVariant: ['tabular-nums'] }]}>{Math.round((selectedFood.calories_per_100g * quantity) / 100)}</Text>
                     <Text style={styles.previewMacroUnit}> kcal</Text>
                   </Text>
                   <Text style={styles.previewMacro}>
-                    <Text style={[styles.previewMacroValue, { color: '#2563EB', fontVariant: ['tabular-nums'] }]}>{((selectedFood.protein_per_100g * quantity) / 100).toFixed(1)}</Text>
+                    <Text style={[styles.previewMacroValue, { color: '#6BA8FF', fontVariant: ['tabular-nums'] }]}>{((selectedFood.protein_per_100g * quantity) / 100).toFixed(1)}</Text>
                     <Text style={styles.previewMacroUnit}> g P</Text>
                   </Text>
                   <Text style={styles.previewMacro}>
-                    <Text style={[styles.previewMacroValue, { color: '#16A34A', fontVariant: ['tabular-nums'] }]}>{((selectedFood.carbs_per_100g * quantity) / 100).toFixed(1)}</Text>
+                    <Text style={[styles.previewMacroValue, { color: '#57E08A', fontVariant: ['tabular-nums'] }]}>{((selectedFood.carbs_per_100g * quantity) / 100).toFixed(1)}</Text>
                     <Text style={styles.previewMacroUnit}> g C</Text>
                   </Text>
                   <Text style={styles.previewMacro}>
-                    <Text style={[styles.previewMacroValue, { color: '#D97706', fontVariant: ['tabular-nums'] }]}>{((selectedFood.fat_per_100g * quantity) / 100).toFixed(1)}</Text>
+                    <Text style={[styles.previewMacroValue, { color: '#FFB020', fontVariant: ['tabular-nums'] }]}>{((selectedFood.fat_per_100g * quantity) / 100).toFixed(1)}</Text>
                     <Text style={styles.previewMacroUnit}> g F</Text>
                   </Text>
                 </View>
@@ -358,42 +360,90 @@ export default function FoodScreen() {
   // --- Main render ---
   // Use FlatList as primary scroll container to avoid VirtualizedList nesting.
   // Search Bar + Logged Today section rendered via ListHeaderComponent.
-  const renderListHeader = () => (
-    <>
-      {/* Search Bar Card */}
-      <View style={styles.searchBarCard}>
-        <Ionicons name="search" size={20} color="#64748B" style={styles.searchIcon} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search foods..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholderTextColor="#94A3B8"
-        />
-      </View>
+  const renderSearchBar = () => (
+    <View style={styles.searchBarCard}>
+      <Ionicons name="search" size={20} color="#A9BAC4" style={styles.searchIcon} />
+      <TextInput
+        style={styles.searchInput}
+        placeholder="Search foods..."
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholderTextColor="#8195A3"
+      />
+    </View>
+  );
 
-      {/* Logged Today Section */}
-      <View style={styles.logsSection}>
-        <View style={styles.logsSectionHeader}>
-          <Text style={styles.logsSectionTitle}>Logged Today</Text>
-          {selectingLogs && (
-            <Text style={styles.selectionCount}>{selectedLogIds.size} selected</Text>
-          )}
-        </View>
-        {logs.length === 0 ? (
-          <Text style={styles.emptyLogsText}>No foods logged yet</Text>
-        ) : (
-          // Use .map() instead of nested FlatList to avoid VirtualizedList nesting
-          <View style={styles.logsListContent}>
-            {logs.map((log) => (
-              <React.Fragment key={log.id}>
-                {renderLogItem({ item: log })}
-              </React.Fragment>
-            ))}
-          </View>
+  const renderLoggedToday = () => (
+    <View style={styles.logsSection}>
+      <View style={styles.logsSectionHeader}>
+        <Text style={styles.logsSectionTitle}>Logged Today</Text>
+        {selectingLogs && (
+          <Text style={styles.selectionCount}>{selectedLogIds.size} selected</Text>
         )}
       </View>
+      {logs.length === 0 ? (
+        <Text style={styles.emptyLogsText}>No foods logged yet</Text>
+      ) : (
+        // Use .map() instead of nested FlatList to avoid VirtualizedList nesting
+        <View style={styles.logsListContent}>
+          {logs.map((log) => (
+            <React.Fragment key={log.id}>
+              {renderLogItem({ item: log })}
+            </React.Fragment>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+
+  const renderDailyTotals = () => {
+    if (!summary) return null;
+    return (
+      <View style={styles.totalsCard}>
+        <Text style={styles.totalsTitle}>DAILY TOTALS</Text>
+        <View style={styles.totalsRow}>
+          <Text style={styles.totalsValue}>{summary.calories}</Text>
+          <Text style={styles.totalsUnit}>kcal today</Text>
+        </View>
+        <View style={styles.totalsMacroRow}>
+          <Text style={[styles.totalsMacro, { color: '#6BA8FF' }]}>{summary.protein}g P</Text>
+          <Text style={[styles.totalsMacro, { color: '#57E08A' }]}>{summary.carbs}g C</Text>
+          <Text style={[styles.totalsMacro, { color: '#FFB020' }]}>{summary.fat}g F</Text>
+        </View>
+      </View>
+    );
+  };
+
+  const renderPageHeader = () => (
+    <View style={styles.pageHeader}>
+      <Text style={styles.pageTitle}>FOOD LOG</Text>
+      <Text style={styles.pageSubtitle}>Search the library and log today's meals</Text>
+    </View>
+  );
+
+  const renderListHeader = () => (
+    <>
+      {renderSearchBar()}
+      {!isDesktop && renderLoggedToday()}
     </>
+  );
+
+  const foodList = (
+    <FlatList
+      data={filteredFoods}
+      keyExtractor={(item) => String(item.id)}
+      renderItem={renderFoodItem}
+      contentContainerStyle={styles.listContent}
+      ListHeaderComponent={renderListHeader}
+      ListEmptyComponent={
+        <View style={styles.emptyState}>
+          <Ionicons name="search" size={48} color="#8195A3" />
+          <Text style={styles.emptyText}>
+            {searchQuery ? 'No foods match your search' : 'No foods available'}
+          </Text>
+        </View>
+      }
+    />
   );
 
   return (
@@ -402,21 +452,22 @@ export default function FoodScreen() {
         renderLoadingSkeleton()
       ) : (
         <>
-          <FlatList
-            data={filteredFoods}
-            keyExtractor={(item) => String(item.id)}
-            renderItem={renderFoodItem}
-            contentContainerStyle={styles.listContent}
-            ListHeaderComponent={renderListHeader}
-            ListEmptyComponent={
-              <View style={styles.emptyState}>
-                <Ionicons name="search" size={48} color="#94A3B8" />
-                <Text style={styles.emptyText}>
-                  {searchQuery ? 'No foods match your search' : 'No foods available'}
-                </Text>
+          <View style={[styles.contentFrame, { maxWidth: contentWidth, paddingHorizontal: isDesktop ? pageGutter : 0 }]}>
+            {renderPageHeader()}
+            {isDesktop ? (
+              <View style={styles.desktopColumns}>
+                <View style={styles.desktopMain}>{foodList}</View>
+                <View style={styles.desktopSide}>
+                  <ScrollView contentContainerStyle={styles.sideScrollContent}>
+                    {renderDailyTotals()}
+                    {renderLoggedToday()}
+                  </ScrollView>
+                </View>
               </View>
-            }
-          />
+            ) : (
+              foodList
+            )}
+          </View>
 
           {renderModal()}
 
@@ -450,8 +501,85 @@ export default function FoodScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ECEFF4', // canvas token
+    backgroundColor: '#080B0F', // canvas token
     paddingTop: 16,
+  },
+  contentFrame: {
+    flex: 1,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  pageHeader: {
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+  },
+  pageTitle: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#F2F6F7',
+    letterSpacing: -0.5,
+  },
+  pageSubtitle: {
+    fontSize: 14,
+    color: '#A9BAC4',
+    marginTop: 4,
+  },
+  desktopColumns: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 24,
+  },
+  desktopMain: {
+    flex: 2,
+    minWidth: 0,
+  },
+  desktopSide: {
+    width: 340,
+    minWidth: 0,
+  },
+  sideScrollContent: {
+    paddingBottom: 24,
+  },
+  totalsCard: {
+    backgroundColor: '#111720',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#2A3948',
+    padding: 16,
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
+  totalsTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    color: '#C2D0D8',
+    marginBottom: 12,
+  },
+  totalsRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
+  },
+  totalsValue: {
+    fontSize: 34,
+    fontWeight: '800',
+    color: '#F2F6F7',
+    fontVariant: ['tabular-nums'],
+  },
+  totalsUnit: {
+    fontSize: 13,
+    color: '#A9BAC4',
+  },
+  totalsMacroRow: {
+    flexDirection: 'row',
+    gap: 16,
+    marginTop: 10,
+  },
+  totalsMacro: {
+    fontSize: 14,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   // Skeleton loading
   skeletonContainer: {
@@ -461,17 +589,17 @@ const styles = StyleSheet.create({
   skeletonInput: {
     height: 44,
     borderRadius: 12,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#2A3948',
   },
   skeletonFoodRow: {
     height: 72,
     marginBottom: 8,
     borderRadius: 12,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#2A3948',
   },
   // Search bar card (moved inside ScrollView, styled as card)
   searchBarCard: {
-    backgroundColor: '#FFFFFF', // surface token
+    backgroundColor: '#111720', // surface token
     borderRadius: 16,
     marginHorizontal: 16,
     marginBottom: 12,
@@ -479,13 +607,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
   },
   searchIcon: {
     marginRight: 10,
@@ -494,7 +622,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 44,
     fontSize: 16,
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
   },
   // Food list
   listContainer: {
@@ -509,16 +637,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF', // surface token
+    backgroundColor: '#111720', // surface token
     borderRadius: 16,
     padding: 14,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
   },
   foodInfo: {
     flex: 1,
@@ -527,11 +655,11 @@ const styles = StyleSheet.create({
   foodName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
   },
   foodCategory: {
     fontSize: 12,
-    color: '#475569', // textSecondary token
+    color: '#C2D0D8', // textSecondary token
     marginTop: 2,
   },
   foodMacros: {
@@ -551,7 +679,7 @@ const styles = StyleSheet.create({
   macroUnit: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#475569', // textSecondary token
+    color: '#C2D0D8', // textSecondary token
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -566,14 +694,28 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 15,
-    color: '#475569', // textSecondary token
+    color: '#C2D0D8', // textSecondary token
     marginTop: 12,
     textAlign: 'center',
   },
   // Modal (matching Dashboard style)
   modalOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(15, 23, 42, 0.4)', // textPrimary with opacity
+    backgroundColor: 'rgba(0, 0, 0, 0.65)', // textPrimary with opacity
+  },
+  modalContainerDesktop: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalContentDesktop: {
+    width: 560,
+    maxWidth: '100%',
+    borderRadius: 16,
+    borderBottomWidth: 1,
+    maxHeight: '85%',
+    minHeight: 0,
+    flex: 0,
   },
   modalContainer: {
     flex: 1,
@@ -582,7 +724,7 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
   },
   modalContentWrapper: {
-    backgroundColor: '#FFFFFF', // surface token
+    backgroundColor: '#111720', // surface token
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingBottom: 32,
@@ -590,13 +732,13 @@ const styles = StyleSheet.create({
     maxHeight: '90%',
     minHeight: 420,
     flex: 1,
-    shadowColor: '#0F172A', // shadowColor token
+    shadowColor: '#000000', // shadowColor token
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
     borderBottomWidth: 0,
   },
   modalHeader: {
@@ -605,12 +747,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 18,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0', // cardBorder token
+    borderBottomColor: '#2A3948', // cardBorder token
   },
   modalTitle: {
     fontSize: 19,
     fontWeight: '700',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     flex: 1,
     flexShrink: 1,
   },
@@ -628,7 +770,7 @@ const styles = StyleSheet.create({
   modalLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     marginBottom: 6,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -636,12 +778,12 @@ const styles = StyleSheet.create({
   modalInput: {
     height: 48,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
     borderRadius: 12,
     paddingHorizontal: 14,
     fontSize: 17,
-    color: '#0F172A', // textPrimary token
-    backgroundColor: '#FFFFFF', // surface token
+    color: '#F2F6F7', // textPrimary token
+    backgroundColor: '#111720', // surface token
   },
   previewMacros: {
     flexDirection: 'row',
@@ -659,36 +801,36 @@ const styles = StyleSheet.create({
   },
   previewMacroUnit: {
     fontSize: 12,
-    color: '#475569', // textSecondary token
+    color: '#C2D0D8', // textSecondary token
     marginTop: 2,
   },
   logButton: {
     marginHorizontal: 18,
     marginTop: 6,
     paddingVertical: 14,
-    backgroundColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
     borderRadius: 12,
     alignItems: 'center',
   },
   logButtonText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#FFF',
+    color: '#080B0F',
   },
   // Logged Today section (card style matching Dashboard)
   logsSection: {
-    backgroundColor: '#FFFFFF', // surface token
+    backgroundColor: '#111720', // surface token
     borderRadius: 16,
     marginHorizontal: 16,
     marginBottom: 12,
     padding: 14,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
   },
   logsSectionHeader: {
     flexDirection: 'row',
@@ -699,7 +841,7 @@ const styles = StyleSheet.create({
   logsSectionTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
   },
   logsListContent: {
     gap: 8,
@@ -707,7 +849,7 @@ const styles = StyleSheet.create({
   },
   emptyLogsText: {
     fontSize: 15,
-    color: '#475569', // textSecondary token
+    color: '#C2D0D8', // textSecondary token
     textAlign: 'center',
     paddingVertical: 20,
   },
@@ -715,16 +857,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF', // surface token
+    backgroundColor: '#111720', // surface token
     borderRadius: 16,
     padding: 14,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
+  },
+  // Narrow desktop side panel: stack the row so names never collapse to
+  // one character per line.
+  logRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  logInfoStacked: {
+    width: '100%',
+    marginRight: 0,
+    paddingRight: 28,
+  },
+  logMacrosStacked: {
+    flexWrap: 'wrap',
+    rowGap: 4,
+  },
+  deleteIconStacked: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
   },
   logInfo: {
     flex: 1,
@@ -733,11 +896,14 @@ const styles = StyleSheet.create({
   logName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
+    flex: 1,
+    flexShrink: 1,
+    flexWrap: 'wrap',
   },
   logQuantity: {
     fontSize: 12,
-    color: '#475569', // textSecondary token
+    color: '#C2D0D8', // textSecondary token
     marginTop: 2,
   },
   logMacros: {
@@ -757,7 +923,7 @@ const styles = StyleSheet.create({
   logMacroUnit: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#475569', // textSecondary token
+    color: '#C2D0D8', // textSecondary token
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -767,18 +933,18 @@ const styles = StyleSheet.create({
   // Selection mode (primary color instead of blue)
   selectionCount: {
     fontSize: 15,
-    color: '#0F172A', // primary token
+    color: '#F2F6F7', // primary token
     fontWeight: '600',
   },
   foodRowSelected: {
-    backgroundColor: '#FFF7ED', // flameTint token
+    backgroundColor: '#241A0A', // flameTint token
     borderWidth: 2,
-    borderColor: '#0F172A', // primary token
+    borderColor: '#F2F6F7', // primary token
   },
   logRowSelected: {
-    backgroundColor: '#FFF7ED', // flameTint token
+    backgroundColor: '#241A0A', // flameTint token
     borderWidth: 2,
-    borderColor: '#0F172A', // primary token
+    borderColor: '#F2F6F7', // primary token
   },
   selectionCheckbox: {
     width: 32,
@@ -790,14 +956,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF', // surface token
+    backgroundColor: '#111720', // surface token
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0', // cardBorder token
+    borderTopColor: '#2A3948', // cardBorder token
     paddingHorizontal: 16,
     paddingVertical: 12,
     paddingBottom: 28,
     gap: 12,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -808,37 +974,37 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
-    backgroundColor: '#FFFFFF',
+    borderColor: '#2A3948', // cardBorder token
+    backgroundColor: '#111720',
     alignItems: 'center',
   },
   selectionActionCancelText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
   },
   selectionActionDelete: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#DC2626', // destructive red
+    backgroundColor: '#FF6B5E', // destructive red
     alignItems: 'center',
   },
   selectionActionDeleteText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#FFF',
+    color: '#080B0F',
   },
   selectionActionLog: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
     alignItems: 'center',
   },
   selectionActionLogText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#FFF',
+    color: '#080B0F',
   },
 });

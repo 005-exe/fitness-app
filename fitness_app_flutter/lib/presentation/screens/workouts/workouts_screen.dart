@@ -1,18 +1,23 @@
-/// Workouts screen - 7-day schedule, exercise picker, sets/reps logging.
-/// Matches the React Native Workouts tab.
+/// Workouts tab — 7-day schedule editor with per-day training/rest toggles,
+/// exercise picker, quick-apply templates and workout logging.
+/// Mirrors `mobile/app/(tabs)/workouts.tsx`.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import '../../../core/constants/design_tokens.dart'
-    show AppColors;
-import '../../widgets/grid_substrate.dart';
+
+import '../../../core/constants/design_tokens.dart';
+import '../../../core/constants/schedule_constants.dart';
+import '../../../core/storage/storage_service.dart';
+import '../../../core/utils/date_utils.dart';
+import '../../../core/utils/schedule_store.dart';
 import '../../../data/models/workout.dart';
-import '../../providers/workout_providers.dart';
-import '../../widgets/schedule_day_card.dart';
+import '../../providers/api_providers.dart';
 import '../../widgets/exercise_picker_sheet.dart';
+import '../../widgets/page_scaffold.dart';
+import '../../widgets/schedule_day_card.dart';
+import '../../widgets/sets_reps_sheet.dart';
+import '../../widgets/sheet.dart';
 
 class WorkoutsScreen extends ConsumerStatefulWidget {
   const WorkoutsScreen({super.key});
@@ -22,438 +27,424 @@ class WorkoutsScreen extends ConsumerStatefulWidget {
 }
 
 class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
-  int _selectedDayIndex = 0;
+  bool _loading = true;
+  List<Exercise> _exercises = <Exercise>[];
+  List<ScheduleDay> _schedule = buildInitialSchedule();
+  String _programStart = '';
+  int? _expandedIndex;
+  int? _swapSourceIndex;
+
+  StorageService get _storage => ref.read(storageServiceProvider);
+
+  int get _currentDayIndex => programDayIndex(_programStart);
 
   @override
-  Widget build(BuildContext context) {
-    final AsyncValue<List<ScheduleDay>> weeklyScheduleAsync = ref.watch(weeklyScheduleProvider);
-    final AsyncValue<int> currentProgramDayAsync = ref.watch(currentProgramDayProvider);
+  void initState() {
+    super.initState();
+    _load();
+  }
 
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: const Text('Workouts'),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        border: null,
-        trailing: CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: () => context.push('/workouts/create-exercise'),
-          child: const Icon(
-            CupertinoIcons.plus,
-            color: CupertinoColors.activeBlue,
+  Future<void> _load() async {
+    if (mounted) setState(() => _loading = true);
+
+    List<Exercise> exercises = <Exercise>[];
+    try {
+      exercises = await ref.read(workoutRepositoryProvider).getExercises();
+    } on Object catch (_) {}
+
+    final List<ScheduleDay> schedule = await loadSchedule(_storage);
+    final String start = await loadProgramStartDate(_storage);
+
+    if (!mounted) return;
+    setState(() {
+      _exercises = exercises;
+      _schedule = _sanitize(schedule);
+      _programStart = start;
+      _loading = false;
+    });
+  }
+
+  /// Guarantees exactly 7 days labelled Day 1..Day 7 with exercises on the
+  /// training days (matching the RN sanitisation pass).
+  List<ScheduleDay> _sanitize(List<ScheduleDay> schedule) {
+    final List<ScheduleDay> fallback = buildInitialSchedule();
+    if (schedule.length != 7) return fallback;
+
+    for (int i = 0; i < 7; i++) {
+      if (schedule[i].dayOfWeek != i || schedule[i].label != 'Day ${i + 1}') {
+        return fallback;
+      }
+    }
+
+    for (final int index in <int>[0, 2, 4]) {
+      final ScheduleDay day = schedule[index];
+      if (!day.isRestDay && day.exercises.isEmpty) return fallback;
+    }
+    return schedule;
+  }
+
+  Future<void> _persist() async {
+    await saveSchedule(_storage, _schedule);
+  }
+
+  void _toggleExpanded(int index) {
+    setState(() {
+      _expandedIndex = _expandedIndex == index ? null : index;
+    });
+  }
+
+  void _handleDayPress(int index) {
+    if (_swapSourceIndex != null) {
+      if (_swapSourceIndex == index) {
+        setState(() => _swapSourceIndex = null);
+        return;
+      }
+      final int source = _swapSourceIndex!;
+      setState(() {
+        final List<ScheduleDay> next = List<ScheduleDay>.from(_schedule);
+        final ScheduleDay temp = next[source];
+        next[source] = next[index];
+        next[index] = temp;
+        _schedule = List<ScheduleDay>.generate(
+          next.length,
+          (int i) => next[i].copyWith(
+            dayOfWeek: i,
+            label: 'Day ${i + 1}',
+            fullLabel: 'Day ${i + 1}',
           ),
-        ),
-      ),
-      child: GridSubstrate(
-        child: Column(
-          children: <Widget>[
-            // Program day indicator
-            currentProgramDayAsync.when(
-              data: (int programDay) => _ProgramDayBanner(programDay: programDay),
-              loading: () => const SizedBox(height: 60),
-              error: (_, __) => const SizedBox(height: 60),
-            ),
-
-            // Week navigation
-            _WeekNavigator(
-              onDaySelected: (int index) => setState(() => _selectedDayIndex = index),
-              selectedIndex: _selectedDayIndex,
-              currentProgramDay: currentProgramDayAsync.value,
-            ),
-
-            // Day schedule
-            Expanded(
-              child: weeklyScheduleAsync.when(
-                data: (List<ScheduleDay> schedule) {
-                  if (schedule.isEmpty) {
-                    return _EmptySchedule();
-                  }
-
-                  final ScheduleDay? daySchedule = _selectedDayIndex < schedule.length
-                      ? schedule[_selectedDayIndex]
-                      : null;
-
-                  if (daySchedule == null || daySchedule.exercises.isEmpty) {
-                    return _RestDayView(dayName: _getDayName(_selectedDayIndex));
-                  }
-
-                  return ScheduleDayCard(
-                    day: daySchedule,
-                    onExerciseTap: (ScheduleExercise exercise) => _showExercisePicker(context, ref, exercise),
-                  );
-                },
-                loading: () => const Center(child: CupertinoActivityIndicator()),
-                error: (Object err, StackTrace stack) => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const Icon(CupertinoIcons.exclamationmark_triangle, size: 48, color: CupertinoColors.systemRed),
-                      const SizedBox(height: 16),
-                      const Text('Failed to load schedule', style: TextStyle(color: CupertinoColors.systemRed)),
-                      const SizedBox(height: 16),
-                      CupertinoButton(
-                        onPressed: () => ref.invalidate(weeklyScheduleProvider),
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+        );
+        if (_expandedIndex == source) {
+          _expandedIndex = index;
+        } else if (_expandedIndex == index) {
+          _expandedIndex = source;
+        }
+        _swapSourceIndex = null;
+      });
+      _persist();
+      return;
+    }
+    _toggleExpanded(index);
   }
 
-  void _showExercisePicker(BuildContext context, WidgetRef ref, ScheduleExercise exercise) {
-    showCupertinoModalPopup(
-      context: context,
-      builder: (BuildContext context) => ExercisePickerSheet(
-        exercise: exercise,
-        onLog: () {
-          Navigator.pop(context);
-          ref.read(selectedExerciseProvider.notifier).select(
-            Exercise(
-              id: exercise.exerciseId,
-              name: exercise.name,
-              muscleGroup: exercise.muscleGroup,
-              equipment: exercise.equipment,
-              isBodyweight: exercise.isBodyweight,
-            ),
+  void _toggleDayType(int index) {
+    final ScheduleDay day = _schedule[index];
+    setState(() {
+      _schedule = List<ScheduleDay>.generate(_schedule.length, (int i) {
+        if (i != index) return _schedule[i];
+        if (day.isRestDay) {
+          return day.copyWith(
+            isRestDay: false,
+            focus: 'Push',
+            color: '#16A34A',
+            exercises: List<ScheduleExercise>.from(pushExercises),
           );
-          context.push('/workouts/log/${exercise.exerciseId}');
-        },
-      ),
+        }
+        return day.copyWith(
+          isRestDay: true,
+          focus: 'Rest',
+          color: '#3B82F6',
+          exercises: <ScheduleExercise>[],
+        );
+      });
+    });
+    _persist();
+  }
+
+  void _applyTemplate(int index, String template) {
+    final List<ScheduleExercise>? exercises = premadeTemplates[template];
+    if (exercises == null) return;
+    setState(() {
+      _schedule = List<ScheduleDay>.generate(_schedule.length, (int i) {
+        if (i != index) return _schedule[i];
+        return _schedule[i].copyWith(
+          exercises: List<ScheduleExercise>.from(exercises),
+          isRestDay: false,
+          focus: template,
+          color: '#16A34A',
+        );
+      });
+      _expandedIndex = null;
+    });
+    _persist();
+  }
+
+  void _removeExercise(int dayIndex, int exerciseIndex) {
+    setState(() {
+      final ScheduleDay day = _schedule[dayIndex];
+      final List<ScheduleExercise> next =
+          List<ScheduleExercise>.from(day.exercises)..removeAt(exerciseIndex);
+      _schedule = List<ScheduleDay>.generate(_schedule.length, (int i) {
+        if (i != dayIndex) return _schedule[i];
+        return day.copyWith(exercises: next);
+      });
+    });
+    _persist();
+  }
+
+  Future<void> _openPicker(int dayIndex) async {
+    final ScheduleDay day = _schedule[dayIndex];
+    final Exercise? picked = await showExercisePicker(
+      context: context,
+      exercises: _exercises,
+      title: day.isRestDay ? 'Add Light Activity' : 'Add Exercise',
+      lightActivitiesOnly: day.isRestDay,
+      onCreateExercise: (String name) async {
+        final Exercise created = await ref
+            .read(workoutRepositoryProvider)
+            .createExercise(name: name);
+        if (mounted) {
+          setState(() {
+            if (!_exercises.any((Exercise e) => e.id == created.id)) {
+              _exercises = <Exercise>[..._exercises, created];
+            }
+          });
+        }
+        return created;
+      },
+    );
+    if (picked == null) return;
+
+    final bool isCardio =
+        picked.muscleGroup == 'cardio' || isLightActivity(picked.name);
+    final bool minutesMode = day.isRestDay || isCardio;
+    final int sets = minutesMode ? 1 : 3;
+    final int reps = minutesMode ? 20 : 10;
+
+    final int newIndex = day.exercises.length;
+    setState(() {
+      final List<ScheduleExercise> next = <ScheduleExercise>[
+        ...day.exercises,
+        ScheduleExercise(
+          exerciseId: picked.id,
+          name: picked.name,
+          sets: sets,
+          reps: reps,
+          orderIndex: newIndex,
+          repsDisplay: minutesMode ? '$reps mins' : null,
+          muscleGroup: picked.muscleGroup,
+          equipment: picked.equipment,
+        ),
+      ];
+      _schedule = List<ScheduleDay>.generate(_schedule.length, (int i) {
+        if (i != dayIndex) return _schedule[i];
+        return day.copyWith(exercises: next);
+      });
+    });
+    await _persist();
+    if (!mounted) return;
+    _openSetsReps(dayIndex, newIndex);
+  }
+
+  void _openSetsReps(int dayIndex, int exerciseIndex) {
+    final ScheduleDay day = _schedule[dayIndex];
+    final ScheduleExercise exercise = day.exercises[exerciseIndex];
+    final bool minutesMode = exercise.repsDisplay != null ||
+        exercise.muscleGroup == 'cardio' ||
+        day.isRestDay;
+
+    showSetsRepsSheet(
+      context: context,
+      exerciseName: exercise.name,
+      sets: exercise.sets,
+      reps: exercise.reps,
+      isMinutesMode: minutesMode,
+      onChange: (int sets, int reps) {
+        setState(() {
+          final List<ScheduleExercise> next =
+              List<ScheduleExercise>.from(day.exercises);
+          next[exerciseIndex] = exercise.copyWith(
+            sets: sets,
+            reps: reps,
+            repsDisplay: minutesMode ? '$reps mins' : null,
+            clearRepsDisplay: !minutesMode,
+          );
+          _schedule = List<ScheduleDay>.generate(_schedule.length, (int i) {
+            if (i != dayIndex) return _schedule[i];
+            return day.copyWith(exercises: next);
+          });
+        });
+        _persist();
+      },
     );
   }
 
-  String _getDayName(int index) {
-    const List<String> days = <String>['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    return days[index];
+  Future<void> _logWorkout(int dayIndex) async {
+    if (dayIndex != _currentDayIndex) {
+      await infoDialog(context, title: "Only today's day can be logged");
+      return;
+    }
+    final ScheduleDay day = _schedule[dayIndex];
+    if (day.exercises.isEmpty) {
+      await infoDialog(context,
+          title: 'Add at least one exercise before logging');
+      return;
+    }
+
+    try {
+      await ref.read(workoutRepositoryProvider).createWorkout(
+            name: day.focus.isEmpty ? day.fullLabel : day.focus,
+            date: today(),
+            exercises: day.exercises.map((ScheduleExercise ex) {
+              final bool minutesMode = ex.repsDisplay != null;
+              final int reps = minutesMode
+                  ? (int.tryParse(
+                          ex.repsDisplay!.replaceAll(RegExp(r'\D'), '')) ??
+                      ex.reps)
+                  : ex.reps;
+              final int setCount = minutesMode ? 1 : ex.sets;
+              return <String, dynamic>{
+                'exercise_id': ex.exerciseId,
+                'sets': List<Map<String, dynamic>>.generate(
+                  setCount,
+                  (int _) => <String, dynamic>{'reps': reps, 'weight_kg': 0},
+                ),
+              };
+            }).toList(),
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              day.isRestDay ? 'Rest activity logged!' : 'Workout logged!',
+            ),
+          ),
+        );
+      }
+    } on Object catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to log workout. Please try again.'),
+          ),
+        );
+      }
+    }
   }
-}
 
-class _ProgramDayBanner extends StatelessWidget {
-  final int programDay;
+  Future<void> _resetSchedule() async {
+    final bool confirmed = await confirmDialog(
+      context,
+      title: 'Reset Schedule to Default?',
+      message: 'This will replace your current 7-day schedule with the premade '
+          'Push/Legs/Pull + 4 Rest Days. Your custom days will be lost.',
+      confirmLabel: 'Reset',
+    );
+    if (!confirmed) return;
 
-  const _ProgramDayBanner({required this.programDay});
+    setState(() {
+      _schedule = buildInitialSchedule();
+      _expandedIndex = null;
+      _swapSourceIndex = null;
+    });
+    await _persist();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
+    if (_loading) {
+      return const PageScaffold(
+          scrollable: false, child: SkeletonList(height: 92));
+    }
 
-    if (programDay < 1) {
-      return Container(
-        margin: const EdgeInsets.all(16),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.restBlue.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.restBlue.withValues(alpha: 0.3)),
-        ),
-        child: Row(
-          children: <Widget>[
-            const Icon(CupertinoIcons.calendar_badge_plus, color: AppColors.restBlue, size: 24),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final bool hasCustomDays = _schedule.any((ScheduleDay day) => day.isCustom);
+
+    return PageScaffold(
+      scrollable: false,
+      title: 'Workouts',
+      actions: <Widget>[
+        if (hasCustomDays)
+          HeaderIconButton(
+            icon: Icons.refresh,
+            color: AppColors.destructive,
+            onTap: _resetSchedule,
+          ),
+      ],
+      child: Column(
+        children: <Widget>[
+          if (_swapSourceIndex != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(bottom: BorderSide(color: AppColors.border)),
+              ),
+              child: Row(
                 children: <Widget>[
-                  Text(
-                    'Program Not Started',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.restBlue,
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        text: 'Tap another day to swap with ',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textPrimary,
+                        ),
+                        children: <InlineSpan>[
+                          TextSpan(
+                            text: _schedule[_swapSourceIndex!].focus,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.restDay,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  Text(
-                    'Set a program start date in Profile to track progress',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: CupertinoColors.inactiveGray,
-                    ),
+                  TextButton(
+                    onPressed: () => setState(() => _swapSourceIndex = null),
+                    child: const Text('Cancel'),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: <Color>[AppColors.workoutGreen, AppColors.workoutGreen.withValues(alpha: 0.8)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: AppColors.workoutGreen.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(CupertinoIcons.calendar, color: Colors.white, size: 24),
-          ),
-          const SizedBox(width: 16),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: <Widget>[
-                Text(
-                  'Program Day $programDay',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                Text(
-                  _getPhaseText(programDay),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.9),
-                  ),
+                LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints constraints) {
+                    final bool twoColumns = MediaQuery.sizeOf(context).width >=
+                        AppLayout.desktopBreakpoint;
+                    final double itemWidth = twoColumns
+                        ? (constraints.maxWidth - 16) / 2
+                        : constraints.maxWidth;
+                    return Wrap(
+                      spacing: 16,
+                      runSpacing: 12,
+                      children: <Widget>[
+                        for (int index = 0; index < _schedule.length; index++)
+                          SizedBox(
+                            width: itemWidth,
+                            child: ScheduleDayCard(
+                              day: _schedule[index],
+                              index: index,
+                              isExpanded: _expandedIndex == index,
+                              isCurrentDay: index == _currentDayIndex,
+                              isSwapSource: _swapSourceIndex == index,
+                              currentDayLabel:
+                                  _schedule[_currentDayIndex].label,
+                              onHeaderTap: () => _handleDayPress(index),
+                              onHeaderLongPress: () =>
+                                  setState(() => _swapSourceIndex = index),
+                              onToggleDayType: () => _toggleDayType(index),
+                              onEditExercise: (int exerciseIndex) =>
+                                  _openSetsReps(index, exerciseIndex),
+                              onRemoveExercise: (int exerciseIndex) =>
+                                  _removeExercise(index, exerciseIndex),
+                              onAdd: () => _openPicker(index),
+                              onApplyTemplate: (String template) =>
+                                  _applyTemplate(index, template),
+                              onLog: () => _logWorkout(index),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  String _getPhaseText(int day) {
-    if (day <= 7) return 'Week 1 - Foundation';
-    if (day <= 14) return 'Week 2 - Building';
-    if (day <= 21) return 'Week 3 - Intensity';
-    if (day <= 28) return 'Week 4 - Peak';
-    return 'Maintenance Phase';
-  }
-}
-
-class _WeekNavigator extends ConsumerWidget {
-  final Function(int) onDaySelected;
-  final int selectedIndex;
-  final int? currentProgramDay;
-
-  const _WeekNavigator({
-    required this.onDaySelected,
-    required this.selectedIndex,
-    this.currentProgramDay,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ThemeData theme = Theme.of(context);
-    final bool isDark = theme.brightness == Brightness.dark;
-
-    const List<String> days = <String>['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    final DateTime today = DateTime.now();
-    final int todayIndex = today.weekday % 7;
-    // Calculate the start of the week (Sunday)
-    final DateTime weekStart = today.subtract(Duration(days: todayIndex));
-
-    return Container(
-      height: 80,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: 7,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (BuildContext context, int index) {
-          final bool isSelected = index == selectedIndex;
-          final bool isToday = index == todayIndex;
-          final bool isCurrentProgramDay = (currentProgramDay != null && currentProgramDay! > 0) && ((currentProgramDay! - 1) % 7) == index;
-          final DateTime dayDate = weekStart.add(Duration(days: index));
-          final int dayNumber = dayDate.day;
-
-          return GestureDetector(
-            onTap: () => onDaySelected(index),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              width: 56,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.primary
-                    : (isCurrentProgramDay
-                        ? AppColors.workoutGreen.withValues(alpha: 0.15)
-                        : (isDark ? Colors.grey.shade800 : Colors.white)),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isSelected
-                      ? AppColors.primary
-                      : (isCurrentProgramDay
-                          ? AppColors.workoutGreen
-                          : (isDark ? Colors.grey.shade700 : Colors.grey.shade200)),
-                  width: isCurrentProgramDay ? 2 : 1,
-                ),
-                boxShadow: isSelected
-                    ? <BoxShadow>[
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Text(
-                    days[index],
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: isSelected
-                          ? Colors.white
-                          : (isCurrentProgramDay
-                              ? AppColors.workoutGreen
-                              : CupertinoColors.inactiveGray),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? Colors.white.withValues(alpha: 0.2)
-                          : (isToday
-                              ? AppColors.primary.withValues(alpha: 0.15)
-                              : (isCurrentProgramDay
-                                  ? AppColors.workoutGreen.withValues(alpha: 0.15)
-                                  : Colors.transparent)),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        '$dayNumber',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isSelected
-                              ? Colors.white
-                              : (isToday
-                                  ? AppColors.primary
-                                  : (isCurrentProgramDay
-                                      ? AppColors.workoutGreen
-                                      : null)),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _RestDayView extends StatelessWidget {
-  final String dayName;
-
-  const _RestDayView({required this.dayName});
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.restBlue.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                CupertinoIcons.moon_stars_fill,
-                size: 48,
-                color: AppColors.restBlue,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              '$dayName - Rest Day',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppColors.restBlue,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'No exercises scheduled. Enjoy your recovery!',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: CupertinoColors.inactiveGray,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptySchedule extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                CupertinoIcons.chart_bar_fill,
-                size: 48,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'No Workout Schedule',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Set up a program in Profile to see your weekly schedule',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: CupertinoColors.inactiveGray,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
       ),
     );
   }

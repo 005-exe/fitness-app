@@ -1,204 +1,195 @@
-/// Nutrition summary card showing calories and macro progress rings.
+/// "Today's Nutrition" card: full-width calories bar plus a three-column
+/// macro breakdown, mirroring the dashboard nutrition summary.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
-import '../../../core/constants/design_tokens.dart';
-import '../../../data/models/food.dart';
-import 'progress_ring.dart';
+
+import '../../core/constants/design_tokens.dart';
+import '../../core/utils/format_utils.dart';
+import 'app_card.dart';
+import 'controls.dart';
 
 class NutritionSummaryCard extends StatelessWidget {
-  final DailySummary summary;
-  final DailyGoals goals;
-
   const NutritionSummaryCard({
-    required this.summary,
-    required this.goals,
+    required this.calories,
+    required this.protein,
+    required this.carbs,
+    required this.fat,
+    required this.goalCalories,
+    required this.goalProtein,
+    required this.goalCarbs,
+    required this.goalFat,
+    required this.onEditGoals,
     super.key,
   });
 
+  final double calories;
+  final double protein;
+  final double carbs;
+  final double fat;
+  final double goalCalories;
+  final double goalProtein;
+  final double goalCarbs;
+  final double goalFat;
+  final VoidCallback onEditGoals;
+
   @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final bool isDark = theme.brightness == Brightness.dark;
-
-    final double calorieProgress = goals.calories > 0 ? summary.calories / goals.calories : 0.0;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-        ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
+  Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          // Header
           Row(
             children: <Widget>[
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.caloriesRed.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  CupertinoIcons.flame_fill,
-                  color: AppColors.caloriesRed,
-                  size: 24,
-                ),
+              const Expanded(
+                child: Text("Today's Nutrition", style: AppText.sectionTitle),
               ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Nutrition',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: CupertinoColors.inactiveGray,
-                    ),
-                  ),
-                  Text(
-                    '${summary.calories} / ${goals.calories} kcal',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              // Calorie progress ring
-              ProgressRing(
-                progress: calorieProgress.clamp(0.0, 1.0),
-                color: AppColors.caloriesRed,
-                child: Text(
-                  '${(calorieProgress * 100).round()}%',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+              InkResponse(
+                onTap: onEditGoals,
+                radius: 22,
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.settings_outlined,
+                    size: 22,
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ),
             ],
           ),
-
-          const SizedBox(height: 20),
-
-          // Macro progress bars
-          Row(
-            children: <Widget>[
-              // Protein
-              Expanded(
-                child: _MacroBar(
-                  label: 'Protein',
-                  current: summary.protein,
-                  goal: goals.protein.toDouble(),
-                  color: AppColors.proteinBlue,
-                  icon: CupertinoIcons.circle_fill,
+          const SizedBox(height: 10),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: <Widget>[
+                    const Expanded(
+                      child: Text(
+                        'Calories',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    Text.rich(
+                      TextSpan(
+                        children: <InlineSpan>[
+                          TextSpan(
+                            text: fmtNum(calories),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.calories,
+                            ),
+                          ),
+                          const TextSpan(
+                            text: ' / ',
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          TextSpan(
+                            text: fmtNum(goalCalories),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const TextSpan(
+                            text: ' kcal',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              // Carbs
-              Expanded(
-                child: _MacroBar(
-                  label: 'Carbs',
-                  current: summary.carbs,
-                  goal: goals.carbs.toDouble(),
-                  color: AppColors.carbsGreen,
-                  icon: CupertinoIcons.circle_fill,
+                const SizedBox(height: 6),
+                ProgressBar(
+                  value: _ratio(calories, goalCalories),
+                  color: AppColors.calories,
                 ),
-              ),
-              const SizedBox(width: 12),
-              // Fat
-              Expanded(
-                child: _MacroBar(
-                  label: 'Fat',
-                  current: summary.fat,
-                  goal: goals.fat.toDouble(),
-                  color: AppColors.fatAmber,
-                  icon: CupertinoIcons.circle_fill,
+                const SizedBox(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    _MacroColumn(
+                      label: 'Protein',
+                      value: protein,
+                      goal: goalProtein,
+                      color: AppColors.protein,
+                    ),
+                    _MacroColumn(
+                      label: 'Carbs',
+                      value: carbs,
+                      goal: goalCarbs,
+                      color: AppColors.carbs,
+                    ),
+                    _MacroColumn(
+                      label: 'Fat',
+                      value: fat,
+                      goal: goalFat,
+                      color: AppColors.fat,
+                    ),
+                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
-      ),
-    );
+      );
+
+  static double _ratio(double value, double goal) {
+    if (goal <= 0) return 0;
+    return (value / goal).clamp(0.0, 1.0);
   }
 }
 
-class _MacroBar extends StatelessWidget {
-  final String label;
-  final double current;
-  final double goal;
-  final Color color;
-  final IconData icon;
-
-  const _MacroBar({
+class _MacroColumn extends StatelessWidget {
+  const _MacroColumn({
     required this.label,
-    required this.current,
+    required this.value,
     required this.goal,
     required this.color,
-    required this.icon,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final double progress = goal > 0 ? (current / goal).clamp(0.0, 1.0) : 0.0;
+  final String label;
+  final double value;
+  final double goal;
+  final Color color;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(
           children: <Widget>[
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
             Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w500,
-                color: CupertinoColors.inactiveGray,
-              ),
+              label.toUpperCase(),
+              style: AppText.labelUppercase.copyWith(color: color),
             ),
-            const Spacer(),
+            const SizedBox(height: 6),
+            ProgressBar(
+              value: NutritionSummaryCard._ratio(value, goal),
+              color: color,
+            ),
+            const SizedBox(height: 6),
             Text(
-              '${current.round()}g',
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
+              '${fmtNum(value)} / ${fmtNum(goal)}g',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
                 color: color,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 6,
-            backgroundColor: color.withValues(alpha: 0.15),
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          '${goal.round()}g goal',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: CupertinoColors.inactiveGray,
-            fontSize: 10,
-          ),
-        ),
-      ],
-    );
-  }
+      );
 }

@@ -1,0 +1,7 @@
+# Deploy only the prebuilt Flutter web bundle and its config.
+# Build first: flutter build web --release --dart-define=API_BASE_URL=/api
+*
+!build/
+!build/web/
+!build/web/**
+!vercel.json

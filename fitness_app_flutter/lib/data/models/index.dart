@@ -1,4 +1,7 @@
+/// Barrel file for all data models.
+library;
+
 export 'food.dart';
 export 'recipe.dart';
-export 'workout.dart';
 export 'streak.dart';
+export 'workout.dart';

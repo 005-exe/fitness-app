@@ -44,7 +44,7 @@ String buildUrl(String endpoint, {Map<String, dynamic>? queryParams}) {
   final Uri uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
   if (queryParams != null && queryParams.isNotEmpty) {
     final Map<String, String> params = <String, String>{};
-    queryParams.forEach((String key, value) {
+    queryParams.forEach((String key, dynamic value) {
       if (value != null) {
         params[key] = value.toString();
       }

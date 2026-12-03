@@ -1,109 +1,282 @@
-/// Workout and exercise models with Freezed for immutability and JSON serialization.
+/// Exercise, workout and local schedule models.
+///
+/// JSON field names mirror the REST payloads (snake_case).
 library;
 
-import 'package:freezed_annotation/freezed_annotation.dart';
+import 'parse.dart';
 
-part 'workout.freezed.dart';
-part 'workout.g.dart';
+class Exercise {
+  const Exercise({
+    required this.id,
+    required this.name,
+    this.muscleGroup,
+    this.equipment,
+  });
 
-@freezed
-abstract class Exercise with _$Exercise {
-  const factory Exercise({
-    required int id,
-    required String name,
-    String? muscleGroup,
-    String? equipment,
-    @Default(false) bool isBodyweight,
-  }) = _Exercise;
+  final int id;
+  final String name;
+  final String? muscleGroup;
+  final String? equipment;
 
-  factory Exercise.fromJson(Map<String, dynamic> json) => _$ExerciseFromJson(json);
+  factory Exercise.fromJson(Map<String, dynamic> json) => Exercise(
+        id: parseInt(json['id']),
+        name: parseString(json['name']),
+        muscleGroup: parseStringOrNull(json['muscle_group']),
+        equipment: parseStringOrNull(json['equipment']),
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'name': name,
+        'muscle_group': muscleGroup,
+        'equipment': equipment,
+      };
 }
 
-@freezed
-abstract class Workout with _$Workout {
-  const factory Workout({
-    required int id,
-    required int userId,
-    required String date, required String createdAt, String? name,
-    int? durationMinutes,
-    String? notes,
-    // Joined
-    List<WorkoutExercise>? exercises,
-  }) = _Workout;
+class WorkoutSet {
+  const WorkoutSet({
+    required this.id,
+    required this.workoutExerciseId,
+    required this.setNumber,
+    required this.reps,
+    required this.weightKg,
+    required this.isCompleted,
+  });
 
-  factory Workout.fromJson(Map<String, dynamic> json) => _$WorkoutFromJson(json);
+  final int id;
+  final int workoutExerciseId;
+  final int setNumber;
+  final int reps;
+  final double weightKg;
+  final bool isCompleted;
+
+  factory WorkoutSet.fromJson(Map<String, dynamic> json) => WorkoutSet(
+        id: parseInt(json['id']),
+        workoutExerciseId: parseInt(json['workout_exercise_id']),
+        setNumber: parseInt(json['set_number']),
+        reps: parseInt(json['reps']),
+        weightKg: parseDouble(json['weight_kg']),
+        isCompleted: parseBool(json['is_completed'], fallback: true),
+      );
 }
 
-@freezed
-abstract class WorkoutExercise with _$WorkoutExercise {
-  const factory WorkoutExercise({
-    required int id,
-    required int workoutId,
-    required int exerciseId,
-    required int orderIndex,
-    // Joined (from API: exercise_name, muscle_group, equipment come directly on workout_exercises rows)
-    String? exerciseName,
-    String? muscleGroup,
-    String? equipment,
-    // Legacy nested object (for compatibility)
-    Exercise? exercise,
-    List<WorkoutSet>? sets,
-  }) = _WorkoutExercise;
+class WorkoutExercise {
+  const WorkoutExercise({
+    required this.id,
+    required this.workoutId,
+    required this.exerciseId,
+    required this.orderIndex,
+    this.exerciseName,
+    this.muscleGroup,
+    this.equipment,
+    this.sets = const <WorkoutSet>[],
+  });
 
-  factory WorkoutExercise.fromJson(Map<String, dynamic> json) => _$WorkoutExerciseFromJson(json);
+  final int id;
+  final int workoutId;
+  final int exerciseId;
+  final int orderIndex;
+  final String? exerciseName;
+  final String? muscleGroup;
+  final String? equipment;
+  final List<WorkoutSet> sets;
+
+  factory WorkoutExercise.fromJson(Map<String, dynamic> json) =>
+      WorkoutExercise(
+        id: parseInt(json['id']),
+        workoutId: parseInt(json['workout_id']),
+        exerciseId: parseInt(json['exercise_id']),
+        orderIndex: parseInt(json['order_index']),
+        exerciseName: parseStringOrNull(json['exercise_name']),
+        muscleGroup: parseStringOrNull(json['muscle_group']),
+        equipment: parseStringOrNull(json['equipment']),
+        sets: parseList(json['sets'])
+            .whereType<Map<dynamic, dynamic>>()
+            .map((Map<dynamic, dynamic> e) => WorkoutSet.fromJson(parseMap(e)))
+            .toList(),
+      );
 }
 
-@freezed
-abstract class WorkoutSet with _$WorkoutSet {
-  const factory WorkoutSet({
-    required int id,
-    required int workoutExerciseId,
-    required int setNumber,
-    required int reps,
-    required double weightKg,
-    required bool isCompleted,
-    @Default(0) int rir,
-  }) = _WorkoutSet;
+class Workout {
+  const Workout({
+    required this.id,
+    required this.userId,
+    required this.date,
+    required this.createdAt,
+    this.name,
+    this.durationMinutes,
+    this.notes,
+    this.exercises = const <WorkoutExercise>[],
+  });
 
-  factory WorkoutSet.fromJson(Map<String, dynamic> json) => _$WorkoutSetFromJson(json);
+  final int id;
+  final int userId;
+  final String date;
+  final String createdAt;
+  final String? name;
+  final int? durationMinutes;
+  final String? notes;
+  final List<WorkoutExercise> exercises;
+
+  int get totalSets => exercises.fold<int>(
+        0,
+        (int acc, WorkoutExercise ex) => acc + ex.sets.length,
+      );
+
+  factory Workout.fromJson(Map<String, dynamic> json) => Workout(
+        id: parseInt(json['id']),
+        userId: parseInt(json['user_id']),
+        date: parseString(json['date']),
+        createdAt: parseString(json['created_at']),
+        name: parseStringOrNull(json['name']),
+        durationMinutes: json['duration_minutes'] == null
+            ? null
+            : parseInt(json['duration_minutes']),
+        notes: parseStringOrNull(json['notes']),
+        exercises: parseList(json['exercises'])
+            .whereType<Map<dynamic, dynamic>>()
+            .map((Map<dynamic, dynamic> e) =>
+                WorkoutExercise.fromJson(parseMap(e)))
+            .toList(),
+      );
 }
 
-/// Create workout request
-@freezed
-abstract class CreateWorkoutRequest with _$CreateWorkoutRequest {
-  const factory CreateWorkoutRequest({
-    required String date, required List<CreateWorkoutExercise> exercises, String? name,
-    int? durationMinutes,
-    String? notes,
-  }) = _CreateWorkoutRequest;
+// ---------------------------------------------------------------------------
+// LOCAL SCHEDULE MODELS (persisted in SharedPreferences)
+// ---------------------------------------------------------------------------
 
-  factory CreateWorkoutRequest.fromJson(Map<String, dynamic> json) => _$CreateWorkoutRequestFromJson(json);
+class ScheduleExercise {
+  const ScheduleExercise({
+    required this.exerciseId,
+    required this.name,
+    required this.sets,
+    required this.reps,
+    required this.orderIndex,
+    this.repsDisplay,
+    this.muscleGroup,
+    this.equipment,
+  });
+
+  final int exerciseId;
+  final String name;
+  final int sets;
+  final int reps;
+  final int orderIndex;
+  final String? repsDisplay;
+  final String? muscleGroup;
+  final String? equipment;
+
+  ScheduleExercise copyWith({
+    int? sets,
+    int? reps,
+    String? repsDisplay,
+    bool clearRepsDisplay = false,
+  }) =>
+      ScheduleExercise(
+        exerciseId: exerciseId,
+        name: name,
+        sets: sets ?? this.sets,
+        reps: reps ?? this.reps,
+        orderIndex: orderIndex,
+        repsDisplay:
+            clearRepsDisplay ? null : (repsDisplay ?? this.repsDisplay),
+        muscleGroup: muscleGroup,
+        equipment: equipment,
+      );
+
+  factory ScheduleExercise.fromJson(Map<String, dynamic> json) =>
+      ScheduleExercise(
+        exerciseId: parseInt(json['exerciseId']),
+        name: parseString(json['name']),
+        sets: parseInt(json['sets'], 3),
+        reps: parseInt(json['reps'], 10),
+        orderIndex: parseInt(json['orderIndex']),
+        repsDisplay: parseStringOrNull(json['repsDisplay']),
+        muscleGroup: parseStringOrNull(json['muscleGroup']),
+        equipment: parseStringOrNull(json['equipment']),
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'exerciseId': exerciseId,
+        'name': name,
+        'sets': sets,
+        'reps': reps,
+        'orderIndex': orderIndex,
+        'repsDisplay': repsDisplay,
+        'muscleGroup': muscleGroup,
+        'equipment': equipment,
+      };
 }
 
-@freezed
-abstract class CreateWorkoutExercise with _$CreateWorkoutExercise {
-  const factory CreateWorkoutExercise({
-    required int exerciseId,
-    required List<CreateWorkoutSet> sets,
-  }) = _CreateWorkoutExercise;
+class ScheduleDay {
+  const ScheduleDay({
+    required this.dayOfWeek,
+    required this.label,
+    required this.fullLabel,
+    required this.focus,
+    required this.isRestDay,
+    required this.color,
+    this.exercises = const <ScheduleExercise>[],
+    this.isCustom = false,
+  });
 
-  factory CreateWorkoutExercise.fromJson(Map<String, dynamic> json) => _$CreateWorkoutExerciseFromJson(json);
+  final int dayOfWeek;
+  final String label;
+  final String fullLabel;
+  final String focus;
+  final bool isRestDay;
+  final String color;
+  final List<ScheduleExercise> exercises;
+  final bool isCustom;
+
+  ScheduleDay copyWith({
+    int? dayOfWeek,
+    String? label,
+    String? fullLabel,
+    String? focus,
+    bool? isRestDay,
+    String? color,
+    List<ScheduleExercise>? exercises,
+    bool? isCustom,
+  }) =>
+      ScheduleDay(
+        dayOfWeek: dayOfWeek ?? this.dayOfWeek,
+        label: label ?? this.label,
+        fullLabel: fullLabel ?? this.fullLabel,
+        focus: focus ?? this.focus,
+        isRestDay: isRestDay ?? this.isRestDay,
+        color: color ?? this.color,
+        exercises: exercises ?? this.exercises,
+        isCustom: isCustom ?? this.isCustom,
+      );
+
+  factory ScheduleDay.fromJson(Map<String, dynamic> json) => ScheduleDay(
+        dayOfWeek: parseInt(json['dayOfWeek']),
+        label: parseString(json['label']),
+        fullLabel: parseString(json['fullLabel']),
+        focus: parseString(json['focus']),
+        isRestDay: parseBool(json['isRestDay']),
+        color: parseString(json['color'], '#16A34A'),
+        exercises: parseList(json['exercises'])
+            .whereType<Map<dynamic, dynamic>>()
+            .map((Map<dynamic, dynamic> e) =>
+                ScheduleExercise.fromJson(parseMap(e)))
+            .toList(),
+        isCustom: parseBool(json['isCustom']),
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'dayOfWeek': dayOfWeek,
+        'label': label,
+        'fullLabel': fullLabel,
+        'focus': focus,
+        'isRestDay': isRestDay,
+        'color': color,
+        'exercises': exercises.map((ScheduleExercise e) => e.toJson()).toList(),
+        'isCustom': isCustom,
+      };
 }
 
-@freezed
-abstract class CreateWorkoutSet with _$CreateWorkoutSet {
-  const factory CreateWorkoutSet({
-    required int reps,
-    required double weightKg,
-  }) = _CreateWorkoutSet;
-
-  factory CreateWorkoutSet.fromJson(Map<String, dynamic> json) => _$CreateWorkoutSetFromJson(json);
-}
-
-/// Update workout request (same as create)
-typedef UpdateWorkoutRequest = CreateWorkoutRequest;
-
-/// Muscle groups and equipment types
 const List<String> muscleGroups = <String>[
   'chest',
   'back',
@@ -123,36 +296,3 @@ const List<String> equipmentTypes = <String>[
   'kettlebell',
   'band',
 ];
-
-/// Schedule models for the 7-day workout plan
-@freezed
-abstract class ScheduleExercise with _$ScheduleExercise {
-  const factory ScheduleExercise({
-    required int exerciseId,
-    required String name,
-    required int sets,
-    required int reps,
-    required int orderIndex, String? repsDisplay, // e.g., "8–10 per leg" for badge display
-    String? muscleGroup,
-    String? equipment,
-    @Default(false) bool isBodyweight,
-  }) = _ScheduleExercise;
-
-  factory ScheduleExercise.fromJson(Map<String, dynamic> json) => _$ScheduleExerciseFromJson(json);
-}
-
-@freezed
-abstract class ScheduleDay with _$ScheduleDay {
-  const factory ScheduleDay({
-    required int dayOfWeek, // 0 = Sunday, 6 = Saturday
-    required String label, // 'Day 1', 'Day 2', etc.
-    required String fullLabel,
-    required String focus, // 'Push', 'Legs', 'Pull', 'Rest'
-    required bool isRestDay,
-    required String color, // Hex color
-    required List<ScheduleExercise> exercises,
-    required bool isCustom,
-  }) = _ScheduleDay;
-
-  factory ScheduleDay.fromJson(Map<String, dynamic> json) => _$ScheduleDayFromJson(json);
-}

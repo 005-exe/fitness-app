@@ -1,57 +1,49 @@
-/// Core providers for API client, storage, and repositories.
+/// Core Riverpod providers: Dio client, API client, storage and repositories.
+///
+/// Deliberately codegen-free — a small, explicit object graph is easier to
+/// follow and keeps `flutter analyze` clean.
 library;
 
-import 'package:riverpod/riverpod.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/storage/storage_service.dart';
 import '../../data/api/api_client.dart';
 import '../../data/repositories/food_repository.dart';
 import '../../data/repositories/recipe_repository.dart';
-import '../../data/repositories/workout_repository.dart';
 import '../../data/repositories/streak_repository.dart';
-import '../../core/storage/storage_service.dart';
+import '../../data/repositories/workout_repository.dart';
 
-/// Dio provider
-final Provider<Dio> dioProvider = Provider<Dio>((ProviderRef<Dio> ref) {
+final Provider<Dio> dioProvider = Provider<Dio>((Ref ref) {
   final Dio dio = createDio();
   ref.onDispose(dio.close);
   return dio;
 });
 
-/// API Client provider
-final Provider<ApiClient> apiClientProvider = Provider<ApiClient>((ProviderRef<ApiClient> ref) {
-  final Dio dio = ref.watch(dioProvider);
-  return ApiClient(dio);
+final Provider<ApiClient> apiClientProvider =
+    Provider<ApiClient>((Ref ref) => ApiClient(ref.watch(dioProvider)));
+
+/// Overridden in `main()` with the initialized storage instance.
+final Provider<StorageService> storageServiceProvider =
+    Provider<StorageService>((Ref ref) {
+  throw UnimplementedError(
+      'storageServiceProvider must be overridden in main()');
 });
 
-/// Storage Service provider
-final Provider<StorageService> storageServiceProvider = Provider<StorageService>((ProviderRef<StorageService> ref) {
-  throw UnimplementedError('Use storageInitProvider to get initialized StorageService');
-});
+final Provider<FoodRepository> foodRepositoryProvider =
+    Provider<FoodRepository>((Ref ref) => FoodRepository(
+          ref.watch(apiClientProvider),
+          ref.watch(storageServiceProvider),
+        ));
 
-/// Initialize storage at app startup
-final FutureProvider<StorageService> storageInitProvider = FutureProvider<StorageService>((FutureProviderRef<StorageService> ref) async => StorageService.init());
+final Provider<RecipeRepository> recipeRepositoryProvider =
+    Provider<RecipeRepository>(
+        (Ref ref) => RecipeRepository(ref.watch(apiClientProvider)));
 
-/// Food Repository provider
-final Provider<FoodRepository> foodRepositoryProvider = Provider<FoodRepository>((ProviderRef<FoodRepository> ref) {
-  final ApiClient apiClient = ref.watch(apiClientProvider);
-  final StorageService storage = ref.watch(storageServiceProvider);
-  return FoodRepository(apiClient, storage);
-});
+final Provider<WorkoutRepository> workoutRepositoryProvider =
+    Provider<WorkoutRepository>(
+        (Ref ref) => WorkoutRepository(ref.watch(apiClientProvider)));
 
-/// Recipe Repository provider
-final Provider<RecipeRepository> recipeRepositoryProvider = Provider<RecipeRepository>((ProviderRef<RecipeRepository> ref) {
-  final ApiClient apiClient = ref.watch(apiClientProvider);
-  return RecipeRepository(apiClient);
-});
-
-/// Workout Repository provider
-final Provider<WorkoutRepository> workoutRepositoryProvider = Provider<WorkoutRepository>((ProviderRef<WorkoutRepository> ref) {
-  final ApiClient apiClient = ref.watch(apiClientProvider);
-  return WorkoutRepository(apiClient);
-});
-
-/// Streak Repository provider
-final Provider<StreakRepository> streakRepositoryProvider = Provider<StreakRepository>((ProviderRef<StreakRepository> ref) {
-  final ApiClient apiClient = ref.watch(apiClientProvider);
-  return StreakRepository(apiClient);
-});
+final Provider<StreakRepository> streakRepositoryProvider =
+    Provider<StreakRepository>(
+        (Ref ref) => StreakRepository(ref.watch(apiClientProvider)));

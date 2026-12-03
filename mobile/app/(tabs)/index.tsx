@@ -19,6 +19,7 @@ import type { DailySummary, DailyGoals, Workout, StreakData } from '../../src/ty
 import { today } from '../../src/utils/date';
 import { INITIAL_SCHEDULE } from '../../src/constants/schedule';
 import { safeGetItem, safeSetItem } from '../../src/utils/storage';
+import { useBreakpoint } from '../../src/design/useBreakpoint';
 
 export default function DashboardScreen() {
   // --- Data state ---
@@ -47,6 +48,7 @@ export default function DashboardScreen() {
 
   const todayStr = today();
   const router = useRouter();
+  const { isDesktop, contentWidth, pageGutter } = useBreakpoint();
 
   // Load schedule from AsyncStorage on mount
   useEffect(() => {
@@ -221,6 +223,42 @@ export default function DashboardScreen() {
     </View>
   );
 
+  // Status-first board header — the first thing read on desktop or mobile.
+  const renderBoardHeader = () => {
+    let programDayIndex = 0;
+    if (programStartLoaded && programStartDate) {
+      const daysSinceStart = dayjs().startOf('day').diff(dayjs(programStartDate).startOf('day'), 'day');
+      programDayIndex = ((daysSinceStart % 7) + 7) % 7;
+    }
+    const scheduledDay = schedule[programDayIndex] || INITIAL_SCHEDULE[programDayIndex];
+    const isRestDay = scheduledDay?.isRestDay ?? false;
+    const scheduledFocus = scheduledDay?.focus ?? 'Workout';
+    const dayLabel = scheduledDay?.label ?? `Day ${programDayIndex + 1}`;
+
+    const status = workout ? 'COMPLETE' : isRestDay ? 'RECOVERY' : 'UP NEXT';
+    const statusColor = workout ? '#57E08A' : isRestDay ? '#6BA8FF' : '#FFB020';
+
+    return (
+      <View style={styles.boardHeader}>
+        <View style={styles.boardTopRow}>
+          <View style={[styles.boardTitleGroup, !isDesktop && styles.boardTitleGroupCompact]}>
+            <Text style={styles.boardTitle}>TODAY</Text>
+            <Text style={styles.boardDate}>{dayjs().format('dddd, MMMM D')}</Text>
+          </View>
+          <View style={[styles.boardStatusPill, { borderColor: statusColor }]}>
+            <View style={[styles.boardStatusDot, { backgroundColor: statusColor }]} />
+            <Text style={[styles.boardStatusText, { color: statusColor }]}>{status}</Text>
+          </View>
+        </View>
+        <View style={styles.boardRoute}>
+          <Text style={styles.boardDay}>{dayLabel}</Text>
+          <Text style={styles.boardSeparator}>•</Text>
+          <Text style={styles.boardFocus}>{isRestDay ? 'Recovery day' : scheduledFocus}</Text>
+        </View>
+      </View>
+    );
+  };
+
   const renderStreakCards = () => {
     if (!streak) return null;
 
@@ -248,7 +286,7 @@ export default function DashboardScreen() {
           <View style={styles.streakHeroWrapper}>
             {/* 54x54 circular badge with single amber flame (design token) */}
             <View style={styles.streakBestIconWrapper}>
-              <Ionicons name="flame" size={28} color="#D97706" />
+              <Ionicons name="flame" size={28} color="#FFB020" />
             </View>
             <Text style={styles.streakBestValue}>{streak.longest_streak}</Text>
             <Text style={styles.streakBestLabel}>BEST STREAK</Text>
@@ -282,20 +320,20 @@ export default function DashboardScreen() {
 
               // Use design tokens from .impeccable.md
               let iconName = 'ellipse-outline';
-              let iconColor = '#64748B';  // noneActivity icon (slate-500)
-              let badgeBg = '#E2E8F0';    // noneActivity token (trackEmpty/slate-200)
-              let badgeBorder = '#E2E8F0';
+              let iconColor = '#A9BAC4';  // noneActivity icon (slate-500)
+              let badgeBg = '#2A3948';    // noneActivity token (trackEmpty/slate-200)
+              let badgeBorder = '#2A3948';
 
               if (status === 'workout') {
-                badgeBg = '#FFF7ED';      // flameTint token
+                badgeBg = '#241A0A';      // flameTint token
                 iconName = 'flame';
-                iconColor = '#16A34A';    // workoutDone token
-                badgeBorder = '#FED7AA';
+                iconColor = '#57E08A';    // workoutDone token
+                badgeBorder = '#7A5410';
               } else if (status === 'rest') {
-                badgeBg = '#EFF6FF';
+                badgeBg = '#0E1C33';
                 iconName = 'shield-outline';
-                iconColor = '#3B82F6';    // restDay token
-                badgeBorder = '#DBEAFE';
+                iconColor = '#6BA8FF';    // restDay token
+                badgeBorder = '#0E1C33';
               }
 
               const badgeStyle = isToday
@@ -330,7 +368,7 @@ export default function DashboardScreen() {
         <View style={styles.nutritionHeader}>
           <Text style={styles.sectionTitle}>Today's Nutrition</Text>
           <TouchableOpacity onPress={openGoalsModal} style={styles.goalsButton}>
-            <Ionicons name="settings-outline" size={22} color="#0F172A" />
+            <Ionicons name="settings-outline" size={22} color="#F2F6F7" />
           </TouchableOpacity>
         </View>
         <View style={styles.summaryCard}>
@@ -339,7 +377,7 @@ export default function DashboardScreen() {
             <View style={styles.caloriesLabelRow}>
               <Text style={styles.summaryLabelText}>Calories</Text>
               <Text style={styles.caloriesValueRow}>
-                <Text style={[styles.currentValue, { color: '#F97316' }]}>{summary.calories}</Text>
+                <Text style={[styles.currentValue, { color: '#FFB020' }]}>{summary.calories}</Text>
                 <Text style={styles.divider}> / </Text>
                 <Text style={styles.goalValue}>{goals.calories}</Text>
                 <Text style={styles.unitText}> kcal</Text>
@@ -349,7 +387,7 @@ export default function DashboardScreen() {
               <View
                 style={[
                   styles.progressFill,
-                  { width: `${caloriesPct}%`, backgroundColor: '#F97316' },
+                  { width: `${caloriesPct}%`, backgroundColor: '#FFB020' },
                 ]}
               />
             </View>
@@ -359,48 +397,48 @@ export default function DashboardScreen() {
           <View style={styles.macrosRow}>
             {/* Protein */}
             <View style={styles.macroColumn}>
-              <Text style={[styles.macroLabel, { color: '#2563EB' }]}>Protein</Text>
+              <Text style={[styles.macroLabel, { color: '#6BA8FF' }]}>Protein</Text>
               <View style={styles.macroProgressTrack}>
                 <View
                   style={[
                     styles.macroProgressFill,
-                    { width: `${proteinPct}%`, backgroundColor: '#2563EB' },
+                    { width: `${proteinPct}%`, backgroundColor: '#6BA8FF' },
                   ]}
                 />
               </View>
-              <Text style={[styles.macroValue, { color: '#2563EB' }]}>
+              <Text style={[styles.macroValue, { color: '#6BA8FF' }]}>
                 {summary.protein} / {goals.protein}g
               </Text>
             </View>
 
             {/* Carbs */}
             <View style={styles.macroColumn}>
-              <Text style={[styles.macroLabel, { color: '#16A34A' }]}>Carbs</Text>
+              <Text style={[styles.macroLabel, { color: '#57E08A' }]}>Carbs</Text>
               <View style={styles.macroProgressTrack}>
                 <View
                   style={[
                     styles.macroProgressFill,
-                    { width: `${carbsPct}%`, backgroundColor: '#16A34A' },
+                    { width: `${carbsPct}%`, backgroundColor: '#57E08A' },
                   ]}
                 />
               </View>
-              <Text style={[styles.macroValue, { color: '#16A34A' }]}>
+              <Text style={[styles.macroValue, { color: '#57E08A' }]}>
                 {summary.carbs} / {goals.carbs}g
               </Text>
             </View>
 
             {/* Fat */}
             <View style={styles.macroColumn}>
-              <Text style={[styles.macroLabel, { color: '#D97706' }]}>Fat</Text>
+              <Text style={[styles.macroLabel, { color: '#FFB020' }]}>Fat</Text>
               <View style={styles.macroProgressTrack}>
                 <View
                   style={[
                     styles.macroProgressFill,
-                    { width: `${fatPct}%`, backgroundColor: '#D97706' },
+                    { width: `${fatPct}%`, backgroundColor: '#FFB020' },
                   ]}
                 />
               </View>
-              <Text style={[styles.macroValue, { color: '#D97706' }]}>
+              <Text style={[styles.macroValue, { color: '#FFB020' }]}>
                 {summary.fat} / {goals.fat}g
               </Text>
             </View>
@@ -429,8 +467,8 @@ export default function DashboardScreen() {
     // Clean label without weekday prefix: "Day 1 • Push"
     const fullDayLabel = `${dayLabel} • ${scheduledFocus}`;
     // Standardized badge colors: green for workout days, blue for rest days
-    // Orange (#F97316) reserved strictly for streaks/calories per design tokens
-    const badgeColor = isRestDay ? '#3B82F6' : '#16A34A';
+    // Orange (#FFB020) reserved strictly for streaks/calories per design tokens
+    const badgeColor = isRestDay ? '#6BA8FF' : '#57E08A';
 
     const totalSets = workout?.exercises?.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0) ?? 0;
 
@@ -480,7 +518,7 @@ export default function DashboardScreen() {
               <Ionicons
                 name={isRestDay ? 'moon-outline' : 'barbell-outline'}
                 size={32}
-                color={isRestDay ? '#475569' : '#0F172A'}
+                color={isRestDay ? '#C2D0D8' : '#F2F6F7'}
               />
             </View>
             <View style={styles.workoutReminderContent}>
@@ -497,7 +535,7 @@ export default function DashboardScreen() {
                 <Text style={styles.reminderDayIndicatorText}>{fullDayLabel}</Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={22} color="#475569" />
+            <Ionicons name="chevron-forward" size={22} color="#C2D0D8" />
           </TouchableOpacity>
         )}
       </View>
@@ -539,11 +577,11 @@ export default function DashboardScreen() {
     const getCellColor = (status: 'workout' | 'rest' | 'none') => {
       switch (status) {
         case 'workout':
-          return '#16A34A'; // Completed workout emerald
+          return '#57E08A'; // Completed workout emerald
         case 'rest':
-          return '#3B82F6'; // Rest day calm blue
+          return '#6BA8FF'; // Rest day calm blue
         default:
-          return '#E2E8F0'; // No activity / track empty
+          return '#2A3948'; // No activity / track empty
       }
     };
 
@@ -551,9 +589,9 @@ export default function DashboardScreen() {
       switch (status) {
         case 'workout':
         case 'rest':
-          return '#FFFFFF'; // White text on dark cells
+          return '#111720'; // White text on dark cells
         default:
-          return '#0F172A'; // Dark text on light "no activity" cells for outdoor readability
+          return '#F2F6F7'; // Dark text on light "no activity" cells for outdoor readability
       }
     };
 
@@ -587,15 +625,15 @@ export default function DashboardScreen() {
         </View>
         <View style={styles.legend}>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#16A34A' }]} />
+            <View style={[styles.legendDot, { backgroundColor: '#57E08A' }]} />
             <Text style={styles.legendText}>Workout</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
+            <View style={[styles.legendDot, { backgroundColor: '#6BA8FF' }]} />
             <Text style={styles.legendText}>Rest Day</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#E2E8F0' }]} />
+            <View style={[styles.legendDot, { backgroundColor: '#2A3948' }]} />
             <Text style={styles.legendText}>No Activity</Text>
           </View>
         </View>
@@ -630,12 +668,12 @@ export default function DashboardScreen() {
   const renderGoalsModal = () => (
     <Modal visible={goalsModalVisible} animationType="slide" transparent={true} onRequestClose={() => setGoalsModalVisible(false)}>
       <TouchableOpacity onPress={() => setGoalsModalVisible(false)} style={styles.modalOverlay} />
-      <View style={styles.modalContainer}>
-        <View style={styles.modalContentWrapper}>
+      <View style={[styles.modalContainer, isDesktop && styles.modalContainerDesktop]}>
+        <View style={[styles.modalContentWrapper, isDesktop && styles.modalContentDesktop]}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Daily Goals</Text>
             <TouchableOpacity onPress={() => setGoalsModalVisible(false)}>
-              <Ionicons name="close" size={24} color="#64748B" />
+              <Ionicons name="close" size={24} color="#A9BAC4" />
             </TouchableOpacity>
           </View>
 
@@ -698,15 +736,33 @@ export default function DashboardScreen() {
       ) : (
         <>
           <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-            <View style={styles.topSection}>
-              {renderStreakCards()}
+            <View style={[styles.contentFrame, { maxWidth: contentWidth, paddingHorizontal: pageGutter }]}>
+              {renderBoardHeader()}
+
+              {isDesktop ? (
+                <View style={styles.desktopColumns}>
+                  <View style={styles.desktopMain}>
+                    <View style={styles.topSection}>
+                      {renderStreakCards()}
+                    </View>
+                    {renderNutritionSummary()}
+                    {renderActivityGrid()}
+                  </View>
+                  <View style={styles.desktopSide}>
+                    {renderWorkoutSummary()}
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <View style={styles.topSection}>
+                    {renderStreakCards()}
+                  </View>
+                  {renderNutritionSummary()}
+                  {renderWorkoutSummary()}
+                  {renderActivityGrid()}
+                </>
+              )}
             </View>
-
-            {renderNutritionSummary()}
-
-            {renderWorkoutSummary()}
-
-            {renderActivityGrid()}
           </ScrollView>
           {renderGoalsModal()}
         </>
@@ -718,7 +774,7 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ECEFF4',
+    backgroundColor: '#080B0F',
     paddingTop: 16,
   },
   scrollView: {
@@ -726,6 +782,97 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 24,
+  },
+  contentFrame: {
+    width: '100%',
+    alignSelf: 'center',
+  },
+  boardHeader: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#2A3948',
+    paddingBottom: 18,
+    marginBottom: 20,
+  },
+  boardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  boardTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 12,
+    flexShrink: 1,
+  },
+  boardTitle: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#F2F6F7',
+    letterSpacing: -0.6,
+  },
+  boardDate: {
+    fontSize: 15,
+    color: '#A9BAC4',
+  },
+  boardTitleGroupCompact: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 2,
+  },
+  boardStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  boardStatusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  boardStatusText: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+  },
+  boardRoute: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 10,
+    marginTop: 10,
+  },
+  boardDay: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#F2F6F7',
+  },
+  boardSeparator: {
+    fontSize: 18,
+    color: '#64748B',
+  },
+  boardFocus: {
+    fontSize: 22,
+    fontWeight: '600',
+    color: '#C2D0D8',
+  },
+  desktopColumns: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 24,
+  },
+  desktopMain: {
+    flex: 2,
+    minWidth: 0,
+  },
+  desktopSide: {
+    flex: 1,
+    minWidth: 0,
+    maxWidth: 380,
   },
   // Skeleton loading
   skeletonContainer: {
@@ -742,7 +889,7 @@ const styles = StyleSheet.create({
     height: 92,
     marginHorizontal: 4,
     borderRadius: 16,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#2A3948',
   },
   skeletonSection: {
     marginBottom: 12,
@@ -751,7 +898,7 @@ const styles = StyleSheet.create({
     height: 52,
     marginBottom: 10,
     borderRadius: 12,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#2A3948',
   },
   skeletonGridRow: {
     flexDirection: 'row',
@@ -762,7 +909,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 8,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#2A3948',
   },
   // Top streak section
   topSection: {
@@ -771,19 +918,19 @@ const styles = StyleSheet.create({
   },
   // Unified split streak card - row layout, no vertical divider
   streakSplitCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#111720',
     borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'stretch',
     paddingVertical: 16,
     paddingHorizontal: 14,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#2A3948',
   },
   // Left column - BEST STREAK hero (equal visual weight)
   streakLeftColumn: {
@@ -798,7 +945,7 @@ const styles = StyleSheet.create({
     padding: 12,
     width: '100%',
     alignItems: 'center',
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#1E1609',
     borderRadius: 14,
   },
   // 54x54 circular badge with single amber flame (design tokens: amber + amberTint)
@@ -806,10 +953,10 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#FEF3C7', // amberTint
+    backgroundColor: '#241A0A', // amberTint
     borderWidth: 1.5,
-    borderColor: '#FDE68A',
-    shadowColor: '#D97706', // amber
+    borderColor: '#7A5410',
+    shadowColor: '#FFB020', // amber
     shadowOpacity: 0.25,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
@@ -821,7 +968,7 @@ const styles = StyleSheet.create({
   streakBestValue: {
     fontSize: 38,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#F2F6F7',
     fontVariant: ['tabular-nums'],
     lineHeight: 42,
   },
@@ -829,7 +976,7 @@ const styles = StyleSheet.create({
   streakBestLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569',
+    color: '#C2D0D8',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -837,7 +984,7 @@ const styles = StyleSheet.create({
   streakAllTimePillText: {
     fontSize: 9,
     fontWeight: '600',
-    color: '#94A3B8', // Subtle slate for minimal look
+    color: '#8195A3', // Subtle slate for minimal look
     letterSpacing: 0.5,
     marginTop: 4,
   },
@@ -866,7 +1013,7 @@ const styles = StyleSheet.create({
   streakCurrentValue: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#F2F6F7',
     fontVariant: ['tabular-nums'],
     lineHeight: 30,
   },
@@ -874,7 +1021,7 @@ const styles = StyleSheet.create({
   streakCurrentLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569',
+    color: '#C2D0D8',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -882,14 +1029,14 @@ const styles = StyleSheet.create({
   streakCurrentSubtext: {
     fontSize: 10,
     fontWeight: '500',
-    color: '#64748B',
+    color: '#A9BAC4',
     marginTop: 2,
   },
   // Weekly recap line (11px, tabular-nums)
   streakWeeklyRecap: {
     fontSize: 11,
     fontWeight: '500',
-    color: '#64748B',
+    color: '#A9BAC4',
     fontVariant: ['tabular-nums'],
     lineHeight: 14,
     marginTop: 6,
@@ -924,7 +1071,7 @@ const styles = StyleSheet.create({
   streakWeekDayLabel: {
     fontSize: 9,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#A9BAC4',
     lineHeight: 11,
   },
   // Sections
@@ -935,21 +1082,21 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#F2F6F7',
     marginBottom: 10,
   },
   // Nutrition summary
   summaryCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#111720',
     borderRadius: 16,
     padding: 14,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#2A3948',
   },
   // Calories row (full width)
   caloriesRow: {
@@ -983,12 +1130,12 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 6,
-    color: '#475569',
+    color: '#C2D0D8',
   },
   macroProgressTrack: {
     width: '100%',
     height: 6,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#2A3948',
     borderRadius: 9999,
     overflow: 'hidden',
     marginBottom: 6,
@@ -1016,7 +1163,7 @@ const styles = StyleSheet.create({
   summaryLabelText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#0F172A',
+    color: '#F2F6F7',
   },
   summaryValues: {
     flexDirection: 'row',
@@ -1029,21 +1176,21 @@ const styles = StyleSheet.create({
   },
   divider: {
     fontSize: 15,
-    color: '#475569',
+    color: '#C2D0D8',
   },
   goalValue: {
     fontSize: 15,
     fontWeight: '500',
-    color: '#0F172A',
+    color: '#F2F6F7',
   },
   unitText: {
     fontSize: 12,
-    color: '#475569',
+    color: '#C2D0D8',
     fontVariant: ['tabular-nums'],
   },
   progressTrack: {
     height: 6,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#2A3948',
     borderRadius: 9999,
     overflow: 'hidden',
   },
@@ -1061,29 +1208,29 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   workoutCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#111720',
     borderRadius: 16,
     padding: 14,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#2A3948',
   },
   emptyWorkoutCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#111720',
     borderRadius: 16,
     padding: 20,
     alignItems: 'center',
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#2A3948',
   },
   workoutCardTopRow: {
     flexDirection: 'row',
@@ -1111,36 +1258,36 @@ const styles = StyleSheet.create({
   workoutName: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#F2F6F7',
   },
   workoutDate: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#64748B',
+    color: '#A9BAC4',
     fontVariant: ['tabular-nums'],
   },
   workoutDuration: {
     fontSize: 12,
-    color: '#0F172A',
+    color: '#F2F6F7',
     fontWeight: '600',
   },
   workoutSummaryText: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#475569',
+    color: '#C2D0D8',
     fontVariant: ['tabular-nums'],
     marginTop: 8,
   },
   emptyWorkoutText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#0F172A',
+    color: '#F2F6F7',
     marginTop: 10,
     textAlign: 'center',
   },
   emptyWorkoutSubtext: {
     fontSize: 13,
-    color: '#475569',
+    color: '#C2D0D8',
     marginTop: 3,
     textAlign: 'center',
   },
@@ -1153,7 +1300,7 @@ const styles = StyleSheet.create({
   scheduledDayBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#FFF',
+    color: '#080B0F',
   },
   // Delete button
   deleteButton: {
@@ -1170,29 +1317,29 @@ const styles = StyleSheet.create({
   reminderDayIndicatorText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#FFF',
+    color: '#080B0F',
   },
   // Workout Reminder Card (when no workout logged)
   workoutReminderCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#111720',
     borderRadius: 16,
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#2A3948',
   },
   workoutReminderIconWrapper: {
     width: 52,
     height: 52,
     borderRadius: 14,
-    backgroundColor: '#ECEFF4',
+    backgroundColor: '#080B0F',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1202,11 +1349,11 @@ const styles = StyleSheet.create({
   workoutReminderTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#F2F6F7',
   },
   workoutReminderSubtext: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#A9BAC4',
     fontVariant: ['tabular-nums'],
     marginTop: 2,
   },
@@ -1219,7 +1366,7 @@ const styles = StyleSheet.create({
   },
   gridNote: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#A9BAC4',
     fontStyle: 'normal',
     marginRight: 0,
   },
@@ -1243,21 +1390,21 @@ const styles = StyleSheet.create({
   legendText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569',
+    color: '#C2D0D8',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   gridContainer: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#10161E',
     borderRadius: 14,
     padding: 12,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#2A3948',
   },
   gridRow: {
     flexDirection: 'row',
@@ -1274,19 +1421,19 @@ const styles = StyleSheet.create({
   gridCellDay: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#FFF',
+    color: '#080B0F',
   },
   gridSkeleton: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#10161E',
     borderRadius: 14,
     padding: 10,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#2A3948',
   },
   // Nutrition header (title + gear icon)
   nutritionHeader: {
@@ -1304,6 +1451,20 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
+  modalContainerDesktop: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalContentDesktop: {
+    width: 560,
+    maxWidth: '100%',
+    borderRadius: 16,
+    borderBottomWidth: 1,
+    maxHeight: '85%',
+    minHeight: 0,
+    flex: 0,
+  },
   modalContainer: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -1311,7 +1472,7 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
   },
   modalContentWrapper: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#111720',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingBottom: 28,
@@ -1323,12 +1484,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 18,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#2A3948',
   },
   modalTitle: {
     fontSize: 19,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#F2F6F7',
   },
   modalContent: {
     maxHeight: 380,
@@ -1343,24 +1504,24 @@ const styles = StyleSheet.create({
   modalLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#0F172A',
+    color: '#F2F6F7',
     marginBottom: 6,
   },
   modalInput: {
     height: 48,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#2A3948',
     borderRadius: 12,
     paddingHorizontal: 14,
     fontSize: 17,
-    color: '#0F172A',
-    backgroundColor: '#FFFFFF',
+    color: '#F2F6F7',
+    backgroundColor: '#111720',
   },
   logButton: {
     marginHorizontal: 18,
     marginTop: 6,
     paddingVertical: 14,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F2F6F7',
     borderRadius: 12,
     alignItems: 'center',
   },
@@ -1370,6 +1531,6 @@ const styles = StyleSheet.create({
   logButtonText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#FFF',
+    color: '#080B0F',
   },
 });

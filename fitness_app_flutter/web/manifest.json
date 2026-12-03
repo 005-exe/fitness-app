@@ -1,12 +1,12 @@
 {
-    "name": "fitness_app_flutter",
-    "short_name": "fitness_app_flutter",
+    "name": "Fitness — Training Log",
+    "short_name": "Fitness",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#080B0F",
+    "theme_color": "#080B0F",
+    "description": "Schedule-first workouts, macro tracking and streaks.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

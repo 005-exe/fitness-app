@@ -1,329 +1,319 @@
-/// Exercise picker bottom sheet for logging workouts.
+/// Exercise picker sheet used by the Workouts schedule editor. Includes search,
+/// "light activity" filtering for rest days and inline custom-exercise creation.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/constants/design_tokens.dart';
-import '../../../data/models/workout.dart';
 
-class ExercisePickerSheet extends ConsumerWidget {
-  final ScheduleExercise exercise;
-  final VoidCallback onLog;
+import '../../core/constants/design_tokens.dart';
+import '../../core/utils/format_utils.dart';
+import '../../data/models/workout.dart';
 
-  const ExercisePickerSheet({
-    required this.exercise,
-    required this.onLog,
-    super.key,
+/// Opens the picker. Returns the chosen exercise, or `null` when dismissed.
+Future<Exercise?> showExercisePicker({
+  required BuildContext context,
+  required List<Exercise> exercises,
+  required String title,
+  bool lightActivitiesOnly = false,
+  Future<Exercise?> Function(String name)? onCreateExercise,
+}) =>
+    showModalBottomSheet<Exercise>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.scrim,
+      builder: (BuildContext sheetContext) => _ExercisePickerSheet(
+        exercises: exercises,
+        title: title,
+        lightActivitiesOnly: lightActivitiesOnly,
+        onCreateExercise: onCreateExercise,
+      ),
+    );
+
+bool isLightActivity(String name) {
+  final String lower = name.toLowerCase();
+  const List<String> keywords = <String>[
+    'walk',
+    'jog',
+    'cycl',
+    'swim',
+    'yoga',
+    'stretch',
+    'mobilit',
+    'foam roll',
+  ];
+  return keywords.any(lower.contains);
+}
+
+class _ExercisePickerSheet extends StatefulWidget {
+  const _ExercisePickerSheet({
+    required this.exercises,
+    required this.title,
+    required this.lightActivitiesOnly,
+    required this.onCreateExercise,
   });
 
+  final List<Exercise> exercises;
+  final String title;
+  final bool lightActivitiesOnly;
+  final Future<Exercise?> Function(String name)? onCreateExercise;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ThemeData theme = Theme.of(context);
-    final bool isDark = theme.brightness == Brightness.dark;
+  State<_ExercisePickerSheet> createState() => _ExercisePickerSheetState();
+}
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.6,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        children: <Widget>[
-          // Drag handle
-          Container(
-            margin: const EdgeInsets.only(top: 12),
-            width: 40,
-            height: 5,
-            decoration: BoxDecoration(
-              color: CupertinoColors.inactiveGray,
-              borderRadius: BorderRadius.circular(3),
-            ),
+class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
+  final TextEditingController _search = TextEditingController();
+  final TextEditingController _customName = TextEditingController();
+  bool _showAll = false;
+  bool _creating = false;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _customName.dispose();
+    super.dispose();
+  }
+
+  List<Exercise> get _visible {
+    final String query = _search.text.trim().toLowerCase();
+    Iterable<Exercise> list = widget.exercises;
+    if (widget.lightActivitiesOnly && !_showAll) {
+      list = list.where((Exercise e) => isLightActivity(e.name));
+    }
+    if (query.isNotEmpty) {
+      list = list.where((Exercise e) => e.name.toLowerCase().contains(query));
+    }
+    return list.toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double maxHeight = MediaQuery.of(context).size.height * 0.85;
+    final List<Exercise> visible = _visible;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xl),
           ),
-
-          // Header
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _getMuscleColor(exercise.muscleGroup ?? '').withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    _getMuscleIcon(exercise.muscleGroup ?? ''),
-                    color: _getMuscleColor(exercise.muscleGroup ?? ''),
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        exercise.name,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        '${exercise.sets} sets × ${exercise.reps} reps',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: CupertinoColors.inactiveGray,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const Divider(height: 1),
-
-          // Quick actions
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: _QuickActionButton(
-                    icon: CupertinoIcons.checkmark_circle_fill,
-                    label: 'Log as Planned',
-                    color: AppColors.workoutGreen,
-                    onTap: onLog,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _QuickActionButton(
-                    icon: CupertinoIcons.pencil,
-                    label: 'Custom Sets/Reps',
-                    color: AppColors.primary,
-                    onTap: () {
-                      Navigator.pop(context);
-                      // TODO: Open custom sets/reps sheet
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Exercise details
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: AppColors.border)),
+              ),
+              child: Row(
                 children: <Widget>[
-                  _DetailSection(
-                    title: 'Target',
-                    children: <Widget>[
-                      _DetailRow('Sets', '${exercise.sets}'),
-                      _DetailRow('Reps', '${exercise.reps}'),
-                      _DetailRow('Type', exercise.isBodyweight ? 'Bodyweight' : 'Weighted'),
-                    ],
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
                   ),
-
-                  const SizedBox(height: 16),
-
-                  _DetailSection(
-                    title: 'Muscle Group',
-                    children: <Widget>[
-                      _DetailRow('', exercise.muscleGroup ?? 'Unknown', showLabel: false),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  _DetailSection(
-                    title: 'Equipment',
-                    children: <Widget>[
-                      _DetailRow('', _formatEquipment(exercise.equipment ?? 'bodyweight'), showLabel: false),
-                    ],
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    splashRadius: 22,
+                    icon: const Icon(
+                      Icons.close,
+                      size: 24,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-
-          // Close button
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: CupertinoButton(
-              onPressed: () => Navigator.pop(context),
-              borderRadius: BorderRadius.circular(12),
-              color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-              child: Text(
-                'Close',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+            Expanded(
+              child: Column(
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        hintText: 'Search exercises...',
+                        prefixIcon: Icon(Icons.search,
+                            size: 20, color: AppColors.textMuted),
+                      ),
+                    ),
+                  ),
+                  if (widget.lightActivitiesOnly && !_showAll)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: <Widget>[
+                          const Expanded(
+                            child: Text(
+                              'Showing light activities only',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => setState(() => _showAll = true),
+                            child: const Text('Show all'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Expanded(
+                    child: visible.isEmpty
+                        ? const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Text(
+                                'No exercises match your search',
+                                style: TextStyle(color: AppColors.textMuted),
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                            itemCount: visible.length,
+                            separatorBuilder:
+                                (BuildContext context, int index) =>
+                                    const SizedBox(height: 8),
+                            itemBuilder: (BuildContext context, int index) {
+                              final Exercise exercise = visible[index];
+                              return GestureDetector(
+                                onTap: () =>
+                                    Navigator.of(context).pop(exercise),
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: AppDecor.flat(),
+                                  child: Row(
+                                    children: <Widget>[
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: <Widget>[
+                                            Text(
+                                              exercise.name,
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                            if (exercise.muscleGroup != null ||
+                                                exercise.equipment != null)
+                                              Text(
+                                                <String>[
+                                                  if (exercise.muscleGroup !=
+                                                      null)
+                                                    titleCase(
+                                                        exercise.muscleGroup!),
+                                                  if (exercise.equipment !=
+                                                      null)
+                                                    exercise.equipment!,
+                                                ].join(' · '),
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: AppColors.textMuted,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.add_circle_outline,
+                                        size: 22,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                  if (widget.onCreateExercise != null)
+                    Container(
+                      decoration: const BoxDecoration(
+                        border:
+                            Border(top: BorderSide(color: AppColors.border)),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                      child: _creating
+                          ? Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: TextField(
+                                    controller: _customName,
+                                    autofocus: true,
+                                    decoration: const InputDecoration(
+                                      hintText: 'Custom exercise name',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                SizedBox(
+                                  height: 48,
+                                  child: FilledButton(
+                                    onPressed: _saving ? null : _create,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: AppColors.textPrimary,
+                                    ),
+                                    child: _saving
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: AppColors.textOnDark,
+                                            ),
+                                          )
+                                        : const Text('Add'),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : TextButton.icon(
+                              onPressed: () => setState(() => _creating = true),
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('Create custom exercise'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.textPrimary,
+                              ),
+                            ),
+                    ),
+                ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  String _formatEquipment(String equipment) => equipment
-        .split('_')
-        .map((String word) => word[0].toUpperCase() + word.substring(1))
-        .join(' ');
-
-  Color _getMuscleColor(String? muscleGroup) {
-    final String group = muscleGroup?.toLowerCase() ?? '';
-    switch (group) {
-      case 'chest':
-        return const Color(0xFFEF4444);
-      case 'back':
-        return const Color(0xFF8B5CF6);
-      case 'legs':
-        return const Color(0xFFF97316);
-      case 'shoulders':
-        return const Color(0xFF06B6D4);
-      case 'arms':
-        return const Color(0xFFEC4899);
-      case 'core':
-        return const Color(0xFF22C55E);
-      default:
-        return AppColors.workoutGreen;
+  Future<void> _create() async {
+    final String name = _customName.text.trim();
+    if (name.isEmpty) return;
+    setState(() => _saving = true);
+    try {
+      final Exercise? created = await widget.onCreateExercise!(name);
+      if (!mounted) return;
+      if (created != null) {
+        Navigator.of(context).pop(created);
+      } else {
+        setState(() => _saving = false);
+      }
+    } on Object catch (_) {
+      if (mounted) setState(() => _saving = false);
     }
-  }
-
-  IconData _getMuscleIcon(String? muscleGroup) {
-    final String group = muscleGroup?.toLowerCase() ?? '';
-    switch (group) {
-      case 'chest':
-        return CupertinoIcons.heart_fill;
-      case 'back':
-        return CupertinoIcons.arrow_up_arrow_down;
-      case 'legs':
-        return CupertinoIcons.chart_bar_fill;
-      case 'shoulders':
-        return CupertinoIcons.arrow_up_left_arrow_down_right;
-      case 'arms':
-        return CupertinoIcons.chart_bar_fill;
-      case 'core':
-        return CupertinoIcons.circle_fill;
-      default:
-        return CupertinoIcons.chart_bar_fill;
-    }
-  }
-}
-
-class _QuickActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _QuickActionButton({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    return CupertinoButton(
-      onPressed: onTap,
-      borderRadius: BorderRadius.circular(12),
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      color: color.withValues(alpha: 0.15),
-      child: Column(
-        children: <Widget>[
-          Icon(icon, color: color, size: 24),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DetailSection extends StatelessWidget {
-  final String title;
-  final List<Widget> children;
-
-  const _DetailSection({required this.title, required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          title,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: CupertinoColors.inactiveGray,
-            letterSpacing: 0.5,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.dividerColor),
-          ),
-          child: Column(children: children),
-        ),
-      ],
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool showLabel;
-
-  const _DetailRow(this.label, this.value, {this.showLabel = true});
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: showLabel
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Text(label, style: theme.textTheme.bodyMedium?.copyWith(
-                  color: CupertinoColors.inactiveGray,
-                )),
-                Text(value, style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                )),
-              ],
-            )
-          : Row(
-              children: <Widget>[
-                Text(value, style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                )),
-              ],
-            ),
-    );
   }
 }

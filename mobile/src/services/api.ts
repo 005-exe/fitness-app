@@ -17,7 +17,13 @@ interface RequestOptions extends RequestInit {
 }
 
 function buildUrl(endpoint: string, params?: Record<string, string | number | boolean | undefined>): string {
-  const url = new URL(`${API_BASE_URL}${endpoint}`);
+  // Web builds on Vercel use a same-origin relative base ("/api") so the
+  // Vercel rewrite can proxy requests; native keeps the absolute LAN URL.
+  const isRelative = API_BASE_URL.startsWith('/');
+  const url = new URL(
+    `${API_BASE_URL}${endpoint}`,
+    isRelative ? 'http://relative.local' : undefined,
+  );
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null) {
@@ -25,7 +31,7 @@ function buildUrl(endpoint: string, params?: Record<string, string | number | bo
       }
     });
   }
-  return url.toString();
+  return isRelative ? `${url.pathname}${url.search}` : url.toString();
 }
 
 // Fields that MySQL returns as DECIMAL strings but should be numbers in TypeScript

@@ -5,6 +5,7 @@
 /// This matches the React Native app's safe storage wrapper pattern.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class StorageService {
@@ -19,9 +20,9 @@ class StorageService {
     try {
       service._prefs = await SharedPreferences.getInstance();
       service._prefsAvailable = true;
-    } catch (e) {
+    } on Object catch (e) {
       service._prefsAvailable = false;
-      print('⚠️ SharedPreferences unavailable, using in-memory fallback: $e');
+      debugPrint('SharedPreferences unavailable, using in-memory fallback: $e');
     }
     return service;
   }
@@ -31,11 +32,12 @@ class StorageService {
     if (_prefsAvailable && _prefs != null) {
       try {
         return _prefs!.getString(key);
-      } catch (e) {
+      } on Object catch (e) {
         _prefsAvailable = false;
         if (!_warnedFallback) {
           _warnedFallback = true;
-          print('⚠️ SharedPreferences read failed, falling back to memory: $e');
+          debugPrint(
+              'SharedPreferences read failed, falling back to memory: $e');
         }
       }
     }
@@ -49,11 +51,11 @@ class StorageService {
     if (_prefsAvailable && _prefs != null) {
       try {
         return await _prefs!.setString(key, value);
-      } catch (e) {
+      } on Object catch (e) {
         _prefsAvailable = false;
         if (!_warnedFallback) {
           _warnedFallback = true;
-          print('⚠️ SharedPreferences write failed, using memory only: $e');
+          debugPrint('SharedPreferences write failed, using memory only: $e');
         }
       }
     }
@@ -68,7 +70,8 @@ class StorageService {
   }
 
   /// Set an int value
-  Future<bool> setInt(String key, int value) async => setString(key, value.toString());
+  Future<bool> setInt(String key, int value) async =>
+      setString(key, value.toString());
 
   /// Get a bool value
   Future<bool?> getBool(String key) async {
@@ -78,7 +81,8 @@ class StorageService {
   }
 
   /// Set a bool value
-  Future<bool> setBool(String key, bool value) async => setString(key, value.toString());
+  Future<bool> setBool(String key, {required bool value}) async =>
+      setString(key, value.toString());
 
   /// Get a double value
   Future<double?> getDouble(String key) async {
@@ -88,7 +92,8 @@ class StorageService {
   }
 
   /// Set a double value
-  Future<bool> setDouble(String key, double value) async => setString(key, value.toString());
+  Future<bool> setDouble(String key, double value) async =>
+      setString(key, value.toString());
 
   /// Remove a key
   Future<bool> remove(String key) async {
@@ -97,7 +102,7 @@ class StorageService {
     if (_prefsAvailable && _prefs != null) {
       try {
         return await _prefs!.remove(key);
-      } catch (e) {
+      } on Object catch (_) {
         _prefsAvailable = false;
       }
     }
@@ -111,7 +116,7 @@ class StorageService {
     if (_prefsAvailable && _prefs != null) {
       try {
         return await _prefs!.clear();
-      } catch (e) {
+      } on Object catch (_) {
         _prefsAvailable = false;
       }
     }
@@ -123,7 +128,7 @@ class StorageService {
     if (_prefsAvailable && _prefs != null) {
       try {
         return _prefs!.containsKey(key);
-      } catch (_) {
+      } on Object catch (_) {
         // Fall through to memory
       }
     }
@@ -135,7 +140,7 @@ class StorageService {
     if (_prefsAvailable && _prefs != null) {
       try {
         return _prefs!.getKeys();
-      } catch (_) {
+      } on Object catch (_) {
         // Fall through to memory
       }
     }

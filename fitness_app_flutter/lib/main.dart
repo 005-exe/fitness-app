@@ -1,12 +1,12 @@
 /// Main entry point for the Flutter Fitness App.
-/// Initializes Riverpod, Storage, and GoRouter.
+/// Initializes Riverpod, storage and the GoRouter.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import 'app/router.dart';
 import 'core/constants/design_tokens.dart';
 import 'core/storage/storage_service.dart';
@@ -17,15 +17,17 @@ void main() async {
 
   final StorageService storage = await StorageService.init();
 
-  runApp(ProviderScope(
-    overrides: <Override>[
-      storageServiceProvider.overrideWithValue(storage),
-    ],
-    child: const FitnessApp(),
-  ));
+  runApp(
+    ProviderScope(
+      overrides: <Override>[
+        storageServiceProvider.overrideWithValue(storage),
+      ],
+      child: const FitnessApp(),
+    ),
+  );
 }
 
-/// Root app widget with Cupertino theme and GoRouter.
+/// Root app widget. Dark-only Departure Board palette, matching React Native.
 class FitnessApp extends ConsumerWidget {
   const FitnessApp({super.key});
 
@@ -37,8 +39,9 @@ class FitnessApp extends ConsumerWidget {
       title: 'Fitness Tracker',
       debugShowCheckedModeBanner: false,
       routerConfig: router,
-      theme: AppThemeData.light(),
-      darkTheme: AppThemeData.dark(),
+      theme: AppTheme.dark(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.dark,
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

@@ -1,50 +1,33 @@
-/// Streak repository - handles streak and rest day data operations.
+/// Streak repository — streak status and rest days.
 library;
 
-import 'package:riverpod/riverpod.dart';
 import '../api/api_client.dart';
+import '../models/parse.dart';
 import '../models/streak.dart';
-import '../../presentation/providers/api_providers.dart';
 
 class StreakRepository {
+  const StreakRepository(this._apiClient);
+
   final ApiClient _apiClient;
 
-  StreakRepository(this._apiClient);
-
-  /// Get streak data
   Future<StreakData> getStreak() async {
-    final data = await _apiClient.getStreak();
-    if (data is Map<String, dynamic>) {
-      return StreakData.fromJson(data);
-    }
-    throw Exception('Failed to fetch streak: Invalid response');
+    final dynamic data = await _apiClient.getStreak();
+    if (data is Map) return StreakData.fromJson(parseMap(data));
+    throw Exception('Failed to load streak: invalid response');
   }
 
-  /// Add a rest day
   Future<RestDay> addRestDay(String date) async {
-    final data = await _apiClient.addRestDay(<String, dynamic>{'date': date});
-    if (data is Map<String, dynamic>) {
-      return RestDay.fromJson(data);
-    }
-    throw Exception('Failed to add rest day: Invalid response');
+    final dynamic data =
+        await _apiClient.addRestDay(<String, dynamic>{'date': date});
+    if (data is Map) return RestDay.fromJson(parseMap(data));
+    throw Exception('Failed to add rest day: invalid response');
   }
 
-  /// Remove a rest day
-  Future<void> removeRestDay(String date) async {
-    await _apiClient.removeRestDay(date);
-  }
+  Future<void> removeRestDay(String date) => _apiClient.removeRestDay(date);
 
-  /// Get rest days in a date range
   Future<List<String>> getRestDays(String dateFrom, String dateTo) async {
     final List<dynamic> data =
         await _apiClient.getRestDays(dateFrom: dateFrom, dateTo: dateTo);
-    return data.map((d) => d.toString()).toList();
+    return data.map((dynamic d) => d.toString()).toList();
   }
 }
-
-/// Riverpod provider for StreakRepository
-final Provider<StreakRepository> streakRepositoryProvider =
-    Provider<StreakRepository>((ProviderRef<StreakRepository> ref) {
-  final ApiClient apiClient = ref.watch(apiClientProvider);
-  return StreakRepository(apiClient);
-});

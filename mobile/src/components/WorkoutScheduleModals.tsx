@@ -13,6 +13,7 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useBreakpoint } from '../design/useBreakpoint';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Exercise, ScheduleDay } from '../types';
 import { DAY_LABELS, DAY_FULL_LABELS } from '../constants';
@@ -66,6 +67,7 @@ export function ExercisePickerModal({
   showLightActivitiesOnly = false,
   onFallback,
 }: ExercisePickerModalProps) {
+  const { isDesktop } = useBreakpoint();
   const [search, setSearch] = React.useState('');
   const [showCustomForm, setShowCustomForm] = React.useState(false);
   const [customName, setCustomName] = React.useState('');
@@ -163,8 +165,8 @@ export function ExercisePickerModal({
   return (
     <Modal visible animationType="slide" transparent={true} onRequestClose={onClose}>
       <TouchableOpacity onPress={onClose} style={styles.modalOverlay} />
-      <View style={styles.modalContainer}>
-        <View style={styles.modalContentWrapper}>
+      <View style={[styles.modalContainer, isDesktop && styles.modalContainerDesktop]}>
+        <View style={[styles.modalContentWrapper, isDesktop && styles.modalContentDesktop]}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{title}</Text>
             <TouchableOpacity onPress={() => {
@@ -177,7 +179,7 @@ export function ExercisePickerModal({
                 onClose();
               }
             }}>
-              <Ionicons name={showCustomForm ? 'chevron-back' : 'close'} size={24} color="#64748B" />
+              <Ionicons name={showCustomForm ? 'chevron-back' : 'close'} size={24} color="#A9BAC4" />
             </TouchableOpacity>
           </View>
 
@@ -290,7 +292,7 @@ export function ExercisePickerModal({
                     activeOpacity={0.8}
                   >
                     <View style={styles.emptyAddButtonInner}>
-                      <Ionicons name="add" size={32} color="#FFF" />
+                      <Ionicons name="add" size={32} color="#080B0F" />
                     </View>
                   </TouchableOpacity>
                   <Text style={styles.emptyText}>
@@ -351,7 +353,7 @@ export function ExercisePickerModal({
                     activeOpacity={0.8}
                   >
                     <View style={styles.footerAddButtonInner}>
-                      <Ionicons name="add" size={28} color="#FFF" />
+                      <Ionicons name="add" size={28} color="#080B0F" />
                     </View>
                   </TouchableOpacity>
                 </View>
@@ -377,6 +379,7 @@ export function SetsRepsSheet({
   muscleGroup,
   isRestDay = false,
 }: SetsRepsSheetProps) {
+  const { isDesktop } = useBreakpoint();
   const [mode, setMode] = React.useState<'sets' | 'minutes'>(() => {
     const isCardio = muscleGroup === 'cardio';
     return isRestDay || isCardio ? 'minutes' : 'sets';
@@ -429,13 +432,13 @@ export function SetsRepsSheet({
   return (
     <Modal visible animationType="slide" transparent={true} onRequestClose={onClose}>
       <TouchableOpacity onPress={onClose} style={styles.modalOverlay} />
-      <View style={styles.sheetContainer}>
+      <View style={[styles.sheetContainer, isDesktop && styles.modalContainerDesktop]}>
         <View style={styles.sheetHandle} />
-        <View style={styles.sheetContent}>
+        <View style={[styles.sheetContent, isDesktop && styles.sheetContentDesktop]}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{exerciseName}</Text>
             <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={24} color="#64748B" />
+              <Ionicons name="close" size={24} color="#A9BAC4" />
             </TouchableOpacity>
           </View>
 
@@ -486,7 +489,7 @@ export function SetsRepsSheet({
                     onPress={() => handleSetsChange(Math.max(1, sets - 1))}
                     disabled={sets <= 1}
                   >
-                    <Ionicons name="remove" size={24} color={sets <= 1 ? '#94A3B8' : '#0F172A'} />
+                    <Ionicons name="remove" size={24} color={sets <= 1 ? '#8195A3' : '#F2F6F7'} />
                   </TouchableOpacity>
                   <Text style={styles.stepperValue}>{sets}</Text>
                   <TouchableOpacity
@@ -494,7 +497,7 @@ export function SetsRepsSheet({
                     onPress={() => handleSetsChange(Math.min(10, sets + 1))}
                     disabled={sets >= 10}
                   >
-                    <Ionicons name="add" size={24} color={sets >= 10 ? '#94A3B8' : '#0F172A'} />
+                    <Ionicons name="add" size={24} color={sets >= 10 ? '#8195A3' : '#F2F6F7'} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -508,7 +511,7 @@ export function SetsRepsSheet({
                     onPress={() => handleRepsChange(Math.max(1, reps - 1))}
                     disabled={reps <= 1}
                   >
-                    <Ionicons name="remove" size={24} color={reps <= 1 ? '#94A3B8' : '#0F172A'} />
+                    <Ionicons name="remove" size={24} color={reps <= 1 ? '#8195A3' : '#F2F6F7'} />
                   </TouchableOpacity>
                   <Text style={styles.stepperValue}>{reps}</Text>
                   <TouchableOpacity
@@ -516,7 +519,7 @@ export function SetsRepsSheet({
                     onPress={() => handleRepsChange(Math.min(50, reps + 1))}
                     disabled={reps >= 50}
                   >
-                    <Ionicons name="add" size={24} color={reps >= 50 ? '#94A3B8' : '#0F172A'} />
+                    <Ionicons name="add" size={24} color={reps >= 50 ? '#8195A3' : '#F2F6F7'} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -558,7 +561,7 @@ export function SetsRepsSheet({
                     onPress={() => handleMinutesChange(Math.max(1, currentMinutes - 1))}
                     disabled={currentMinutes <= 1}
                   >
-                    <Ionicons name="remove" size={24} color={currentMinutes <= 1 ? '#94A3B8' : '#0F172A'} />
+                    <Ionicons name="remove" size={24} color={currentMinutes <= 1 ? '#8195A3' : '#F2F6F7'} />
                   </TouchableOpacity>
                   <Text style={styles.stepperValue}>{currentMinutes} min</Text>
                   <TouchableOpacity
@@ -566,7 +569,7 @@ export function SetsRepsSheet({
                     onPress={() => handleMinutesChange(Math.min(120, currentMinutes + 1))}
                     disabled={currentMinutes >= 120}
                   >
-                    <Ionicons name="add" size={24} color={currentMinutes >= 120 ? '#94A3B8' : '#0F172A'} />
+                    <Ionicons name="add" size={24} color={currentMinutes >= 120 ? '#8195A3' : '#F2F6F7'} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -617,6 +620,7 @@ export function AddDayModal({
   onClose,
   onSubmit,
 }: AddDayModalProps) {
+  const { isDesktop } = useBreakpoint();
   const [selectedDayIndex, setSelectedDayIndex] = React.useState(0);
   const [focusName, setFocusName] = React.useState('');
   const [isRestDay, setIsRestDay] = React.useState(false);
@@ -627,7 +631,7 @@ export function AddDayModal({
     const fullLabel = DAY_FULL_LABELS[dayOfWeek];
     const focus = isRestDay ? 'Rest' : (focusName.trim() || 'Custom');
     // Use strict two-color palette: green for workout days, blue for rest days
-    const color = isRestDay ? '#3B82F6' : '#16A34A';
+    const color = isRestDay ? '#6BA8FF' : '#57E08A';
 
     onSubmit({
       dayOfWeek,
@@ -647,12 +651,12 @@ export function AddDayModal({
   return (
     <Modal visible animationType="slide" transparent={true} onRequestClose={onClose}>
       <TouchableOpacity onPress={onClose} style={styles.modalOverlay} />
-      <View style={styles.modalContainer}>
-        <View style={styles.modalContentWrapper}>
+      <View style={[styles.modalContainer, isDesktop && styles.modalContainerDesktop]}>
+        <View style={[styles.modalContentWrapper, isDesktop && styles.modalContentDesktop]}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Add Schedule Day</Text>
             <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={24} color="#64748B" />
+              <Ionicons name="close" size={24} color="#A9BAC4" />
             </TouchableOpacity>
           </View>
 
@@ -738,7 +742,27 @@ const styles = StyleSheet.create({
   // Shared modal styles
   modalOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(15, 23, 42, 0.4)', // textPrimary with opacity
+    backgroundColor: 'rgba(0, 0, 0, 0.65)', // textPrimary with opacity
+  },
+  modalContainerDesktop: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalContentDesktop: {
+    width: 640,
+    maxWidth: '100%',
+    borderRadius: 16,
+    borderBottomWidth: 1,
+    maxHeight: '85%',
+    minHeight: 0,
+  },
+  sheetContentDesktop: {
+    width: 560,
+    maxWidth: '100%',
+    borderRadius: 16,
+    minHeight: 0,
+    maxHeight: '85%',
   },
   modalContainer: {
     flex: 1,
@@ -747,7 +771,7 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
   },
   modalContentWrapper: {
-    backgroundColor: '#FFFFFF', // surface token
+    backgroundColor: '#111720', // surface token
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingBottom: 32,
@@ -755,13 +779,13 @@ const styles = StyleSheet.create({
     maxHeight: '90%',
     minHeight: 420,
     flex: 1,
-    shadowColor: '#0F172A', // shadowColor token
+    shadowColor: '#000000', // shadowColor token
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
     borderBottomWidth: 0,
     // Dashboard alignment: remove heavy pastel blocks, use clean white surface
   },
@@ -771,12 +795,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 18,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0', // cardBorder token
+    borderBottomColor: '#2A3948', // cardBorder token
   },
   modalTitle: {
     fontSize: 19,
     fontWeight: '700',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     flex: 1,
     flexShrink: 1,
   },
@@ -796,7 +820,7 @@ const styles = StyleSheet.create({
   modalLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     marginBottom: 6,
     textTransform: 'uppercase',
     letterSpacing: 0.5, // label token
@@ -804,12 +828,12 @@ const styles = StyleSheet.create({
   modalInput: {
     height: 48,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
     borderRadius: 12,
     paddingHorizontal: 14,
     fontSize: 17,
-    color: '#0F172A', // textPrimary token
-    backgroundColor: '#FFFFFF', // surface token
+    color: '#F2F6F7', // textPrimary token
+    backgroundColor: '#111720', // surface token
   },
   emptySection: {
     alignItems: 'center',
@@ -818,20 +842,20 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 15,
-    color: '#475569', // secondary label token
+    color: '#C2D0D8', // secondary label token
     textAlign: 'center',
   },
   fallbackButton: {
     marginTop: 12,
     paddingVertical: 10,
     paddingHorizontal: 16,
-    backgroundColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
     borderRadius: 8,
   },
   fallbackButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: '#111720',
   },
 
   // Empty state with large + button
@@ -842,10 +866,10 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F172A', // shadowColor token
+    shadowColor: '#000000', // shadowColor token
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
@@ -853,7 +877,7 @@ const styles = StyleSheet.create({
   },
   emptySubtext: {
     fontSize: 15,
-    color: '#0F172A', // primary token
+    color: '#F2F6F7', // primary token
     fontWeight: '600',
     marginTop: 4,
   },
@@ -865,18 +889,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     gap: 10,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0', // cardBorder token
+    borderTopColor: '#2A3948', // cardBorder token
     marginTop: 8,
   },
   footerTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     textAlign: 'center',
   },
   footerSubtitle: {
     fontSize: 14,
-    color: '#475569', // secondary label token
+    color: '#C2D0D8', // secondary label token
     textAlign: 'center',
   },
   footerAddButton: {
@@ -886,10 +910,10 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F172A', // shadowColor token
+    shadowColor: '#000000', // shadowColor token
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.15,
     shadowRadius: 6,
@@ -903,13 +927,13 @@ const styles = StyleSheet.create({
   customFormTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     textAlign: 'center',
     marginBottom: 4,
   },
   customFormSubtitle: {
     fontSize: 13,
-    color: '#475569', // secondary label token
+    color: '#C2D0D8', // secondary label token
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -923,22 +947,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#F1F5F9', // neutral canvas token (matches Dashboard)
+    backgroundColor: '#18212C', // neutral canvas token (matches Dashboard)
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
   },
   selectorChipActive: {
-    backgroundColor: '#0F172A', // primary token
-    borderColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
+    borderColor: '#F2F6F7', // primary token
   },
   // Dashboard alignment: selector chips use neutral palette
   selectorChipText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
   },
   selectorChipTextActive: {
-    color: '#FFFFFF',
+    color: '#111720',
   },
   logButtonDisabled: {
     opacity: 0.5,
@@ -946,13 +970,13 @@ const styles = StyleSheet.create({
 
   // Exercise picker (FlatList)
   exercisePickerItem: {
-    backgroundColor: '#FFFFFF', // surface token
+    backgroundColor: '#111720', // surface token
     borderRadius: 10,
     padding: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
-    shadowColor: '#0F172A', // shadowColor token
+    borderColor: '#2A3948', // cardBorder token
+    shadowColor: '#000000', // shadowColor token
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -967,25 +991,25 @@ const styles = StyleSheet.create({
   exercisePickerName: {
     fontSize: 16,
     fontWeight: '600', // strengthened from 500
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     flex: 1,
   },
   exercisePickerEquipment: {
     fontSize: 12,
-    color: '#475569', // secondary label token
-    backgroundColor: '#E2E8F0', // trackEmpty token
+    color: '#C2D0D8', // secondary label token
+    backgroundColor: '#2A3948', // trackEmpty token
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,
   },
   exercisePickerMuscleGroup: {
     fontSize: 12,
-    color: '#475569', // secondary label token
+    color: '#C2D0D8', // secondary label token
   },
   exerciseGroupTitle: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569', // secondary label token
+    color: '#C2D0D8', // secondary label token
     marginBottom: 8,
     marginTop: 8,
     textTransform: 'uppercase',
@@ -1000,7 +1024,7 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
   },
   sheetContent: {
-    backgroundColor: '#FFFFFF', // surface token
+    backgroundColor: '#111720', // surface token
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingTop: 14,
@@ -1008,20 +1032,20 @@ const styles = StyleSheet.create({
     pointerEvents: 'auto',
     minHeight: '56%',
     maxHeight: '90%',
-    shadowColor: '#0F172A', // shadowColor token
+    shadowColor: '#000000', // shadowColor token
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
     borderBottomWidth: 0,
     // Dashboard alignment: clean white surface
   },
   sheetHandle: {
     width: 60,
     height: 6,
-    backgroundColor: '#E2E8F0', // trackEmpty token
+    backgroundColor: '#2A3948', // trackEmpty token
     borderRadius: 3,
     alignSelf: 'center',
     marginTop: 12,
@@ -1037,13 +1061,13 @@ const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     flexShrink: 1,
   },
   // Mode Toggle (Sets/Reps vs Minutes)
   modeToggle: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9', // neutral canvas token (matches Dashboard)
+    backgroundColor: '#18212C', // neutral canvas token (matches Dashboard)
     borderRadius: 10,
     padding: 4,
     marginBottom: 20,
@@ -1057,15 +1081,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modeToggleOptionActive: {
-    backgroundColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
   },
   modeToggleText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
   },
   modeToggleTextActive: {
-    color: '#FFFFFF',
+    color: '#111720',
   },
   stepperSection: {
     paddingHorizontal: 20,
@@ -1074,7 +1098,7 @@ const styles = StyleSheet.create({
   stepperLabel: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     marginBottom: 12,
   },
   stepperRow: {
@@ -1087,17 +1111,17 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#F1F5F9', // neutral canvas token (matches Dashboard)
+    backgroundColor: '#18212C', // neutral canvas token (matches Dashboard)
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
   },
   // Dashboard alignment: stepper buttons use neutral palette
   stepperValue: {
     fontSize: 28,
     fontWeight: '800', // key metric weight
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     minWidth: 50,
     textAlign: 'center',
     fontVariant: ['tabular-nums'], // tabular nums for steppers
@@ -1109,7 +1133,7 @@ const styles = StyleSheet.create({
   presetsLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
     marginBottom: 12,
     textTransform: 'uppercase',
     letterSpacing: 0.5, // label token
@@ -1124,35 +1148,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#F1F5F9', // neutral canvas token (matches Dashboard)
+    backgroundColor: '#18212C', // neutral canvas token (matches Dashboard)
     borderWidth: 1,
-    borderColor: '#E2E8F0', // cardBorder token
+    borderColor: '#2A3948', // cardBorder token
   },
   presetChipActive: {
-    backgroundColor: '#0F172A', // primary token
-    borderColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
+    borderColor: '#F2F6F7', // primary token
   },
   // Dashboard alignment: preset chips use neutral palette
   presetChipText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
   },
   presetChipTextActive: {
-    color: '#FFFFFF',
+    color: '#111720',
   },
   sheetDoneButton: {
     marginHorizontal: 20,
     marginTop: 8,
     paddingVertical: 16,
-    backgroundColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
     borderRadius: 12, // badge radius token
     alignItems: 'center',
   },
   sheetDoneButtonText: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#111720',
   },
 
   // Add Day Modal
@@ -1166,24 +1190,24 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 12,
-    backgroundColor: '#F1F5F9', // neutral canvas token (matches Dashboard)
+    backgroundColor: '#18212C', // neutral canvas token (matches Dashboard)
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: 'transparent',
   },
   dayPickerItemSelected: {
-    backgroundColor: '#0F172A', // primary token
-    borderColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
+    borderColor: '#F2F6F7', // primary token
   },
   // Dashboard alignment: day picker uses neutral palette
   dayPickerText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
   },
   dayPickerTextSelected: {
-    color: '#FFFFFF',
+    color: '#111720',
   },
   toggleRow: {
     flexDirection: 'row',
@@ -1194,18 +1218,18 @@ const styles = StyleSheet.create({
     width: 52,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#E2E8F0', // trackEmpty token
+    backgroundColor: '#2A3948', // trackEmpty token
     padding: 2,
   },
   toggleTrackOn: {
-    backgroundColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
   },
   toggleThumb: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF', // surface token
-    shadowColor: '#0F172A', // shadowColor token
+    backgroundColor: '#111720', // surface token
+    shadowColor: '#000000', // shadowColor token
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -1217,7 +1241,7 @@ const styles = StyleSheet.create({
   toggleLabel: {
     fontSize: 16,
     fontWeight: '500',
-    color: '#0F172A', // textPrimary token
+    color: '#F2F6F7', // textPrimary token
   },
 
   // Buttons
@@ -1225,7 +1249,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     marginTop: 8,
     paddingVertical: 16,
-    backgroundColor: '#0F172A', // primary token
+    backgroundColor: '#F2F6F7', // primary token
     borderRadius: 12, // badge radius token
     alignItems: 'center',
     opacity: 1,
@@ -1233,7 +1257,7 @@ const styles = StyleSheet.create({
   logButtonText: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#111720',
   },
 });
 

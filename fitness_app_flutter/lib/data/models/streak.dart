@@ -1,45 +1,43 @@
-/// Streak models with Freezed for immutability and JSON serialization.
+/// Streak and rest-day models.
 library;
 
-import 'package:freezed_annotation/freezed_annotation.dart';
+import 'parse.dart';
 
-part 'streak.freezed.dart';
-part 'streak.g.dart';
+class StreakData {
+  const StreakData({
+    required this.currentStreak,
+    required this.longestStreak,
+    this.lastActiveDate,
+  });
 
-@freezed
-abstract class StreakData with _$StreakData {
-  const factory StreakData({
-    @JsonKey(name: 'current_streak') required int currentStreak,
-    @JsonKey(name: 'longest_streak') required int longestStreak,
-    @JsonKey(name: 'last_active_date') String? lastActiveDate, // ISO date of last workout or rest day
-    // Computed fields (may come from API or be calculated client-side)
-    @Default(0) int workoutDaysThisWeek,
-    @Default(7) int weeklyTarget,
-    @Default(0) int restDaysThisWeek,
-    @Default(0) int restDaysThisMonth,
-  }) = _StreakData;
+  final int currentStreak;
+  final int longestStreak;
+  final String? lastActiveDate;
 
-  factory StreakData.fromJson(Map<String, dynamic> json) => _$StreakDataFromJson(json);
+  factory StreakData.fromJson(Map<String, dynamic> json) => StreakData(
+        currentStreak: parseInt(json['current_streak']),
+        longestStreak: parseInt(json['longest_streak']),
+        lastActiveDate: parseStringOrNull(json['last_active_date']),
+      );
 }
 
-@freezed
-abstract class RestDay with _$RestDay {
-  const factory RestDay({
-    required int id,
-    required int userId,
-    required String date, // ISO date string
-    required String createdAt,
-  }) = _RestDay;
+class RestDay {
+  const RestDay({
+    required this.id,
+    required this.userId,
+    required this.date,
+    required this.createdAt,
+  });
 
-  factory RestDay.fromJson(Map<String, dynamic> json) => _$RestDayFromJson(json);
-}
+  final int id;
+  final int userId;
+  final String date;
+  final String createdAt;
 
-/// Add rest day request
-@freezed
-abstract class AddRestDayRequest with _$AddRestDayRequest {
-  const factory AddRestDayRequest({
-    required String date,
-  }) = _AddRestDayRequest;
-
-  factory AddRestDayRequest.fromJson(Map<String, dynamic> json) => _$AddRestDayRequestFromJson(json);
+  factory RestDay.fromJson(Map<String, dynamic> json) => RestDay(
+        id: parseInt(json['id']),
+        userId: parseInt(json['user_id']),
+        date: parseString(json['date']),
+        createdAt: parseString(json['created_at']),
+      );
 }

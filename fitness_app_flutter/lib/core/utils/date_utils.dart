@@ -11,10 +11,12 @@ const String dateFormat = 'yyyy-MM-dd';
 String today() => DateFormat(dateFormat).format(DateTime.now());
 
 /// Get tomorrow's date as ISO string
-String tomorrow() => DateFormat(dateFormat).format(DateTime.now().add(const Duration(days: 1)));
+String tomorrow() =>
+    DateFormat(dateFormat).format(DateTime.now().add(const Duration(days: 1)));
 
 /// Get yesterday's date as ISO string
-String yesterday() => DateFormat(dateFormat).format(DateTime.now().subtract(const Duration(days: 1)));
+String yesterday() => DateFormat(dateFormat)
+    .format(DateTime.now().subtract(const Duration(days: 1)));
 
 /// Add days to a date string
 String addDays(String dateStr, int days) {
@@ -61,7 +63,8 @@ String formatFull(String dateStr) {
 List<String> getLastNDays(int n) {
   final List<String> days = <String>[];
   for (int i = 0; i < n; i++) {
-    days.add(DateFormat(dateFormat).format(DateTime.now().subtract(Duration(days: i))));
+    days.add(DateFormat(dateFormat)
+        .format(DateTime.now().subtract(Duration(days: i))));
   }
   return days;
 }
@@ -81,14 +84,15 @@ String endOfWeek(String dateStr) {
 }
 
 /// Compare two date strings (for sorting)
-int compareDates(String a, String b) => DateFormat(dateFormat).parse(a).compareTo(DateFormat(dateFormat).parse(b));
+int compareDates(String a, String b) =>
+    DateFormat(dateFormat).parse(a).compareTo(DateFormat(dateFormat).parse(b));
 
 /// Validate date string format
 bool isValidDate(String dateStr) {
   try {
     DateFormat(dateFormat).parseStrict(dateStr);
     return true;
-  } catch (_) {
+  } on Object catch (_) {
     return false;
   }
 }

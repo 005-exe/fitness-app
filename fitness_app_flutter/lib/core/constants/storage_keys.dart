@@ -4,6 +4,9 @@ library;
 class StorageKeys {
   // Program & Schedule
   static const String programStartDate = 'program_start_date';
+
+  /// Key used by the React Native app for the 7-day workout schedule.
+  static const String workoutSchedule = 'workout_schedule';
   static const String scheduleCache = 'schedule_cache';
   static const String scheduleCacheTimestamp = 'schedule_cache_timestamp';
 

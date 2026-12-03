@@ -4,7 +4,9 @@ linter:
   rules:
     # Style
     always_declare_return_types: true
-    always_put_control_body_on_new_line: true
+    # Disabled: dart format's tall style joins short if/for bodies onto one
+    # line, which this rule then flags on every run.
+    always_put_control_body_on_new_line: false
     always_put_required_named_parameters_first: true
     always_specify_types: true
     avoid_bool_literals_in_conditional_expressions: true
@@ -102,8 +104,6 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
-  plugins:
-    - custom_lint
   errors:
     invalid_annotation_target: ignore
     missing_return: error
