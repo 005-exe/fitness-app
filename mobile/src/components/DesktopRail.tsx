@@ -118,9 +118,14 @@ const styles = StyleSheet.create({
   },
   brandName: {
     ...typography.titleLarge,
-    color: colors.textPrimary,
-    fontWeight: '800',
-    letterSpacing: 1.5,
+    fontSize: 26,
+    lineHeight: 30,
+    color: colors.primary,
+    fontWeight: '900',
+    letterSpacing: 2,
+    textShadowColor: 'rgba(184, 242, 76, 0.35)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
   },
   brandSub: {
     ...typography.labelSmall,

@@ -219,6 +219,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final String focusLine = scheduled.isRestDay
         ? 'Recovery day'
         : scheduled.focus;
+    final bool isDesktop =
+        MediaQuery.sizeOf(context).width >= AppLayout.desktopBreakpoint;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -233,7 +235,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
-              const Text('Today', style: AppText.pageTitle),
+              Text(
+                isDesktop ? 'Today' : 'DeCal',
+                style: isDesktop
+                    ? AppText.pageTitle
+                    : AppText.pageTitle.copyWith(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.primary,
+                        letterSpacing: 2,
+                        shadows: const <Shadow>[
+                          Shadow(color: Color(0x59B8F24C), blurRadius: 10),
+                        ],
+                      ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(

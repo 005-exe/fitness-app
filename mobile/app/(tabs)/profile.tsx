@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { safeGetItem, safeSetItem } from '../../src/utils/storage';
 import { workoutApi } from '../../src/services/api';
@@ -396,7 +397,14 @@ export default function ProfileScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={[styles.profileHeader, { maxWidth: contentWidth, paddingHorizontal: pageGutter }]}>
-            <Text style={styles.profileTitle}>Profile</Text>
+            {isDesktop ? (
+              <Text style={styles.profileTitle}>Profile</Text>
+            ) : (
+              <View style={styles.profileBrandRow}>
+                <Ionicons name="barbell" size={24} color={colors.primary} />
+                <Text style={[styles.profileTitle, styles.brandText]}>DeCal</Text>
+              </View>
+            )}
             <Text style={styles.profileSubtitle}>Track weight, preferences, and training stats</Text>
           </View>
           <View
@@ -476,6 +484,22 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingTop: 8,
     paddingBottom: 24,
+  },
+  profileBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  // Same brand treatment as the desktop rail's DeCal wordmark.
+  brandText: {
+    fontSize: 26,
+    lineHeight: 30,
+    color: colors.primary,
+    fontWeight: '900',
+    letterSpacing: 2,
+    textShadowColor: 'rgba(184, 242, 76, 0.35)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
   },
   profileTitle: {
     fontSize: 30,

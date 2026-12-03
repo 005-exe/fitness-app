@@ -10,6 +10,7 @@ class PageScaffold extends StatelessWidget {
   const PageScaffold({
     required this.child,
     this.title,
+    this.titleStyle,
     this.actions = const <Widget>[],
     this.scrollable = true,
     this.bottomPadding = 28,
@@ -19,6 +20,7 @@ class PageScaffold extends StatelessWidget {
 
   final Widget child;
   final String? title;
+  final TextStyle? titleStyle;
   final List<Widget> actions;
   final bool scrollable;
   final double bottomPadding;
@@ -62,7 +64,10 @@ class PageScaffold extends StatelessWidget {
                     child: Row(
                       children: <Widget>[
                         Expanded(
-                          child: Text(title!, style: AppText.pageTitle),
+                          child: Text(
+                            title!,
+                            style: titleStyle ?? AppText.pageTitle,
+                          ),
                         ),
                         ...actions,
                       ],

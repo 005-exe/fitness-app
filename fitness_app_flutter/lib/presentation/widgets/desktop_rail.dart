@@ -64,23 +64,31 @@ class _DesktopRailState extends State<DesktopRail> {
                       color: AppColors.primary,
                       borderRadius: BorderRadius.circular(AppRadius.lg),
                     ),
-                    child: const Icon(
-                      Icons.fitness_center,
-                      size: 20,
-                      color: AppColors.textOnDark,
+                    // Exact Ionicons "barbell" geometry, drawn 1:1 with the RN rail.
+                    child: const CustomPaint(
+                      painter: _BarbellPainter(color: AppColors.textOnDark),
+                      child: SizedBox(width: 20, height: 20),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text('DeCal',
-                            style: AppText.railBrand,
+                            style: AppText.railBrand.copyWith(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.primary,
+                              letterSpacing: 2,
+                              shadows: const <Shadow>[
+                                Shadow(color: Color(0x59B8F24C), blurRadius: 10),
+                              ],
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis),
-                        SizedBox(height: 2),
-                        Text('Fitness App Tracker',
+                        const SizedBox(height: 2),
+                        const Text('FITNESS APP TRACKER',
                             style: AppText.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis),
@@ -216,4 +224,47 @@ class _LegendDot extends StatelessWidget {
           Text(label, style: AppText.bodySmall),
         ],
       );
+}
+
+/// Ionicons "barbell" drawn from its 512x512 vector geometry so the Flutter
+/// mark is visually identical to the one in the React Native rail.
+class _BarbellPainter extends CustomPainter {
+  const _BarbellPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 512);
+    final Paint paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    // Connecting bar, then the two inner and two outer plates.
+    canvas.drawRect(const Rect.fromLTRB(150, 232, 362, 278), paint);
+    for (final double left in <double>[74, 362]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(left, 112, left + 76, 400),
+          const Radius.circular(38),
+        ),
+        paint,
+      );
+    }
+    for (final double left in <double>[16, 438]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(left, 176, left + 58, 336),
+          const Radius.circular(29),
+        ),
+        paint,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _BarbellPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

@@ -198,7 +198,9 @@ export default function DashboardScreen() {
   const renderBoardHeader = () => (
     <View style={styles.boardHeader}>
       <View style={styles.boardTopRow}>
-        <Text style={styles.boardTitle}>Today</Text>
+        <Text style={[styles.boardTitle, !isDesktop && styles.brandText]}>
+          {isDesktop ? 'Today' : 'DeCal'}
+        </Text>
         <Text style={styles.boardDate}>{dayjs().format('dddd, MMMM D')}</Text>
       </View>
       <View style={styles.boardRoute}>
@@ -587,6 +589,17 @@ const styles = StyleSheet.create({
   boardTitle: {
     ...typography.headlineLarge,
     color: colors.textPrimary,
+  },
+  // Same brand treatment as the desktop rail's DeCal wordmark.
+  brandText: {
+    fontSize: 26,
+    lineHeight: 30,
+    color: colors.primary,
+    fontWeight: '900',
+    letterSpacing: 2,
+    textShadowColor: 'rgba(184, 242, 76, 0.35)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
   },
   boardDate: {
     ...typography.bodyLarge,

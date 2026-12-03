@@ -214,9 +214,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     final double? displayWeight = _currentWeightKg;
     final List<_WeightEntry> recentHistory = _weightHistory.take(7).toList();
+    final bool isDesktop =
+        MediaQuery.sizeOf(context).width >= AppLayout.desktopBreakpoint;
 
     return PageScaffold(
-      title: 'Profile',
+      title: isDesktop ? 'Profile' : 'DeCal',
+      titleStyle: isDesktop
+          ? null
+          : const TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w900,
+              color: AppColors.primary,
+              letterSpacing: 2,
+              shadows: <Shadow>[
+                Shadow(color: Color(0x59B8F24C), blurRadius: 10),
+              ],
+            ),
+      actions: isDesktop
+          ? const <Widget>[]
+          : const <Widget>[
+              Padding(
+                padding: EdgeInsets.only(left: 8),
+                child: Icon(Icons.fitness_center,
+                    size: 24, color: AppColors.primary),
+              ),
+            ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
