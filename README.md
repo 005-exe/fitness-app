@@ -14,8 +14,6 @@
 
 The visual identity is an **"athletic training log"** — near-black canvas (`#080B0F`), signal-lime primary (`#B8F24C`), and a flat, high-contrast card system designed for gym/outdoor use.
 
----
-
 ## Project Structure
 
 ```
@@ -30,50 +28,25 @@ lib/
 **Data flow:** `Screen → Provider → Repository → ApiClient → Dio → REST API`
 Persistent fallback: `Repository → StorageService → SharedPreferences`
 
-
-
 # Design
 
-### 4.1 Design Tokens (`core/constants/design_tokens.dart`)
+### Design Tokens
 
 Every color, radius, spacing, and text style is centralized:
 
-```dart
-static const Color canvas    = Color(0xFF080B0F); // near-black ground
-static const Color primary   = Color(0xFFB8F24C); // signal lime
-static const Color workoutDone = Color(0xFF57E08A);
-static const Color restDay     = Color(0xFF6BA8FF);
+```
+Color(0xFF080B0F); // near-black ground
+Color(0xFFB8F24C); // signal lime
+Color(0xFF57E08A);
+Color(0xFF6BA8FF);
 ```
 
-**Text styles** are semantic:
-
-```dart
-static const TextStyle hero = TextStyle(
-  fontSize: 72, fontWeight: FontWeight.w800,
-  height: 0.95, letterSpacing: -2, fontFeatures: _figures,
-);
-```
-
-The `fontFeatures: [FontFeature.tabularFigures()]` makes **digits monospace** so numbers like `1,234 kcal` don't jump around when they update.
-
-`AppDecor.card()` and `AppDecor.flat()` are reusable `BoxDecoration` factories used everywhere.
-
-### 4.2 Storage Service (`core/storage/storage_service.dart`)
-
+### Storage Service
 A **two-tier fallback** wrapper:
 
 1. **Primary:** `SharedPreferences` (persistent)
 2. **Fallback:** `_memoryCache` (in-memory `Map`)
 
-```dart
-Future<String?> getString(String key) async {
-  if (_prefsAvailable && _prefs != null) {
-    try { return _prefs!.getString(key); }
-    on Object catch (e) { _prefsAvailable = false; ... }
-  }
-  return _memoryCache[key];
-}
-```
 
 ### Workouts Structure
 
