@@ -2,10 +2,11 @@
 
 Both apps are dark-only, responsive, and build to static web bundles. They call a **same-origin `/api`** path on the web, which `vercel.json` proxies to your backend.
 
-## The one thing you still need: a public API URL
+## API on Vercel
 
-`localhost:3000` only exists on your laptop, so a browser on Vercel cannot reach it.
-Host the existing Express API somewhere with a public HTTPS address (Railway, Render, Fly.io, a VPS, etc.). No server code changes are required.
+Create a Vercel project with **Root Directory = `server`**. `server/vercel.json` routes every request to `server/api/index.ts`, which exports the Express app; `src/index.ts` only calls `listen()` when `VERCEL !== '1'`, so local dev and Railway still work unchanged. `railway.json` is irrelevant to Vercel — Vercel only reads `vercel.json`.
+
+Set these in the Vercel project's **Environment Variables**: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL` (`true` for TiDB), `CORS_ORIGIN` (your web/mobile origin), `NODE_ENV=production`.
 
 Then, in **both** `mobile/vercel.json` and `fitness_app_flutter/vercel.json`, replace:
 

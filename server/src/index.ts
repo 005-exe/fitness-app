@@ -75,6 +75,9 @@ app.use((_req, res) => {
 // Error handler (must be last)
 app.use(errorHandler);
 
+// Vercel serverless functions import this app directly (no listen())
+export default app;
+
 // Start server
 async function start() {
   try {
@@ -90,4 +93,6 @@ async function start() {
   }
 }
 
-start();
+if (process.env.VERCEL !== '1') {
+  start();
+}

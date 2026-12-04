@@ -486,6 +486,16 @@ User pinned the training-log direction in `.impeccable/surfaces/mobile-app-tabs.
 
 ---
 
+## Vercel API Setup — 2026-12-04 — DONE
+
+**NEW:** `server/api/index.ts` (Vercel serverless entry, default-exports the Express app); `server/vercel.json` (rewrites `/(.*)` → `/api/index`). `railway.json` is not used by Vercel.
+
+**MODIFIED:** `server/src/index.ts` — `export default app`; `start()` guarded by `VERCEL !== '1'` (local/Railway unaffected); `DEPLOY.md` — Vercel API deploy + env-var instructions.
+
+**VERIFIED:** `cd server && npm run build` exits 0. Remaining manual step: set DB/CORS env vars in the Vercel project and replace the `REPLACE-WITH-YOUR-PUBLIC-API` placeholder in both web apps' `vercel.json` with the deployed API URL.
+
+---
+
 ### ✅ RESOLVED: `/api/streaks/rest-days` crash in compiled build (`rows` undefined) — 2026-12-03
 
 **Symptom:** Server started, connected to MySQL, then the process died within seconds on every restart with `TypeError` at `dist/routes/streaks.js:47` (`rows.map` on `undefined`).
