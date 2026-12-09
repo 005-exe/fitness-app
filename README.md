@@ -1,7 +1,7 @@
 # DeCal 
 
 ### FULL ERD
-![Full ERD](FULL%20ERD.svg)
+![Full ERD](Full%20ERD.svg)
 
 ### Compact ERD
 ![Compact ERD](Compact%20ERD.svg)
