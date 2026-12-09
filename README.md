@@ -1,5 +1,12 @@
 # DeCal 
 
+### FULL ERD
+![Full ERD](FULL%20ERD.svg)
+
+### Compact ERD
+![Compact ERD](Compact%20ERD.svg)
+
+
 ### React Native: https://decal-react-native.vercel.app/
 ### Flutter/Dart: https://decal-fitness-app.vercel.app/
 
@@ -65,6 +72,7 @@ The app ships with a **seeded exercise catalog** (34 exercises) and **premade 7-
 Database: MySQL in TiDB cloud serverless. Used Railway to enable hosting.
 Website: Deployed in Vercel.
 ```
+
 
 
 
