@@ -1,5 +1,8 @@
 # DeCal 
 
+## ERD Plan
+![Full ERD](FullERD.png)
+
 ## MySQL Reverse Engineer ERD
 <img width="528" height="687" alt="Picture1" src="https://github.com/user-attachments/assets/be896740-ab15-489c-954d-6d017f2e7c01" />
 
